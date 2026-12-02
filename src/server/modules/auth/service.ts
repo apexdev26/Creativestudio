@@ -82,7 +82,7 @@ export async function setupOrganization(input: z.input<typeof setupSchema>, meta
     );
     return { org: org!, user: user! };
   });
-  const session = await createSession(result.user.id, meta, { mfaState: await initialMfaState(result.user.id) });
+  const session = await createSession(result.user.id, meta);
   return { ...result, session };
 }
 
@@ -151,11 +151,8 @@ export async function login(input: z.input<typeof loginSchema>, meta: RequestMet
     .update(users)
     .set({ failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() })
     .where(eq(users.id, user.id));
-  // Second factor: enrolled users must enter a code; users whose role requires MFA must enrol first.
-  const { mfaRequiredFor } = await import("./mfa");
-  const mfaState: SessionMfaState = user.mfaEnabledAt ? "pending" : (await mfaRequiredFor(user.id, db)) ? "enroll_required" : "none";
-  const session = await createSession(user.id, meta, { mfaState });
-  await recordAudit(audCtx, { action: "auth.login", entityType: "user", entityId: user.id, newValue: mfaState === "none" ? undefined : { mfa: mfaState } });
+  const session = await createSession(user.id, meta);
+  await recordAudit(audCtx, { action: "auth.login", entityType: "user", entityId: user.id });
   return { user, session };
 }
 
@@ -280,12 +277,7 @@ export async function acceptInvitation(input: z.input<typeof acceptInviteSchema>
     );
     return u;
   });
-  const session = await createSession(user.id, meta, { mfaState: await initialMfaState(user.id) });
+  const session = await createSession(user.id, meta);
   return { user, session };
 }
 
-/** New accounts (setup / invite) have no MFA yet: enrolment is forced when their role requires it. */
-async function initialMfaState(userId: string): Promise<SessionMfaState> {
-  const { mfaRequiredFor } = await import("./mfa");
-  return (await mfaRequiredFor(userId)) ? "enroll_required" : "none";
-}

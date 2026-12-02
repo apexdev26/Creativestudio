@@ -82,7 +82,7 @@ export async function requestPasswordReset(raw: unknown, meta: RequestMeta) {
   return { emailEnabled: true };
 }
 
-/** Set a new password from a reset link. Signs out every session; MFA (if enrolled) is still required at sign-in. */
+/** Set a new password from a reset link. Signs out every session. */
 export async function resetPassword(raw: unknown, meta: RequestMeta) {
   const data = resetConfirmSchema.parse(raw);
   const db = await getDb();

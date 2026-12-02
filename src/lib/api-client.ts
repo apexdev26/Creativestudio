@@ -31,11 +31,9 @@ export async function api<T = unknown>(path: string, init: Omit<RequestInit, "bo
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const e = data?.error ?? {};
-    if (typeof window !== "undefined" && !path.startsWith("/api/auth/") && !path.startsWith("/api/me/mfa/") && !path.startsWith("/api/me/security")) {
+    if (typeof window !== "undefined" && !path.startsWith("/api/auth/")) {
       const next = encodeURIComponent(window.location.pathname);
-      if (e.code === "mfa_required") window.location.href = `/login/mfa?next=${next}`;
-      else if (e.code === "mfa_enrollment_required") window.location.href = `/mfa-setup?next=${next}`;
-      else if (res.status === 401) window.location.href = `/login?next=${next}`;
+      if (res.status === 401) window.location.href = `/login?next=${next}`;
     }
     throw new ApiError(res.status, e.code ?? "error", e.message ?? `Request failed (${res.status})`, e.details);
   }

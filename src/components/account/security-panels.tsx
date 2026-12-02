@@ -6,9 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, Badge, Field, Input, TBody, TD, TH, THead, TR, Table } from "@/components/ui/primitives";
 import { api, ApiError } from "@/lib/api-client";
 import { formatDateTime, timeAgo } from "@/lib/utils";
-import { MfaEnrollment, RecoveryCodes } from "./mfa-enrollment";
 
-type MfaStatus = { enabled: boolean; enabledAt: string | null; required: boolean; enforcement: string; recoveryCodesRemaining: number };
 type SessionRow = { id: string; createdAt: string; lastSeenAt: string; ipAddress: string | null; userAgent: string | null; current: boolean };
 
 function useAction() {
@@ -31,93 +29,6 @@ function useAction() {
     }
   }
   return { busy, error, fieldErrors, run };
-}
-
-export function MfaPanel({ status }: { status: MfaStatus }) {
-  const router = useRouter();
-  const [mode, setMode] = React.useState<"idle" | "enrol" | "disable" | "codes">("idle");
-  const [codes, setCodes] = React.useState<string[] | null>(null);
-  const a = useAction();
-  const done = () => {
-    setMode("idle");
-    setCodes(null);
-    router.refresh();
-  };
-
-  if (!status.enabled) {
-    if (mode === "enrol") return <MfaEnrollment onEnrolled={done} />;
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="flex items-center gap-2 text-sm">
-          <Badge variant="outline">Off</Badge> {status.required ? "Your role requires it." : "Recommended for everyone who can change ads or budgets."}
-        </p>
-        <Button onClick={() => setMode("enrol")} className="self-start">
-          Turn on
-        </Button>
-      </div>
-    );
-  }
-
-  if (codes) return <RecoveryCodes codes={codes} onDone={done} />;
-
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="flex flex-wrap items-center gap-2 text-sm">
-        <Badge variant="success">On</Badge> since {formatDateTime(status.enabledAt)} · {status.recoveryCodesRemaining} recovery code{status.recoveryCodesRemaining === 1 ? "" : "s"} left
-        {status.required ? <Badge variant="outline">Required for your role</Badge> : null}
-      </p>
-      {status.recoveryCodesRemaining <= 2 ? <Alert variant="warning">You&apos;re running low on recovery codes. Generate a new set.</Alert> : null}
-      {a.error ? <Alert variant="error">{a.error}</Alert> : null}
-      {mode === "idle" ? (
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => setMode("codes")}>
-            New recovery codes
-          </Button>
-          {!status.required ? (
-            <Button variant="outline" size="sm" onClick={() => setMode("disable")}>
-              Turn off
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <form
-          className="flex flex-col gap-3"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            const fd = new FormData(e.currentTarget);
-            void a.run(async () => {
-              if (mode === "codes") {
-                const res = await api<{ recoveryCodes: string[] }>("/api/me/mfa/recovery-codes", { method: "POST", body: { code: fd.get("code") } });
-                setCodes(res.recoveryCodes);
-              } else {
-                await api("/api/me/mfa/disable", { method: "POST", body: { code: fd.get("code"), password: fd.get("password") } });
-                done();
-              }
-            });
-          }}
-        >
-          {mode === "disable" ? (
-            <Field label="Password" htmlFor="mfa-password" error={a.fieldErrors.password}>
-              <Input id="mfa-password" name="password" type="password" autoComplete="current-password" required />
-            </Field>
-          ) : null}
-          <Field label="Current code from your app" htmlFor="mfa-current" error={a.fieldErrors.code}>
-            <Input id="mfa-current" name="code" inputMode="numeric" autoComplete="one-time-code" required />
-          </Field>
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" variant={mode === "disable" ? "destructive" : "default"} disabled={a.busy}>
-              {a.busy ? <LoaderCircle className="animate-spin" /> : null}
-              {mode === "disable" ? "Turn off two-step verification" : "Generate new codes"}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setMode("idle")}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      )}
-    </div>
-  );
 }
 
 export function ChangePasswordForm() {

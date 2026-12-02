@@ -375,7 +375,7 @@ Decisions taken with the user: RLS on **secrets tables only**, **Docker image** 
   - [x] Minor: no storage keys in company DTOs; AI job visibility + idempotency scoped to user/company; tracking-template company check; one-time links redacted from production email logs
 
 ### Account security
-- [x] TOTP two-step verification (RFC 6238, replay-protected), QR enrolment, 10 recovery codes, enforcement for Super Admin/Admin in production (`MFA_ENFORCEMENT`), admin reset for lost devices, session states (`pending` / `enroll_required`) enforced centrally in API routes and pages
+- [~] ~~TOTP two-step verification~~ — **removed Dec 2026** (owner request): login is password-only; MFA pages, API routes, enforcement and tests deleted; DB columns kept unused. Original: TOTP two-step verification (RFC 6238, replay-protected), QR enrolment, 10 recovery codes, enforcement for Super Admin/Admin in production (`MFA_ENFORCEMENT`), admin reset for lost devices, session states (`pending` / `enroll_required`) enforced centrally in API routes and pages
 - [x] Password change (signs out other sessions), password reset by email (single-use 60-min link, no enumeration), signed-in sessions list + remote sign-out
 - [x] UI: Account security page, sign-in code step, forced MFA setup page, forgot/reset password pages, member-page MFA status + reset
 

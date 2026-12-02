@@ -17,9 +17,8 @@ Status: **✅ implemented & tested** · ⏳ planned / not built. Last reviewed i
 - Cookies: `HttpOnly`, `SameSite=Lax`, `Secure` + `__Host-` prefix in production, `Path=/`.
 - Invitations: one-time 256-bit tokens, hashed, 7-day expiry, previous links invalidated on resend.
 - First-run setup endpoint is permanently disabled once any user exists (advisory lock prevents races).
-- ✅ P9 **Two-step verification (TOTP, RFC 6238)**: authenticator-app codes (SHA-1, 30 s, 6 digits, ±1 step). Seeds live AES-GCM encrypted in the RLS secret vault; the last accepted step is stored so codes can't be replayed (conditional update, safe under concurrency); 10 single-use recovery codes stored as keyed hashes. Sign-in becomes two steps: the password creates a *pending* session (10 min, accepted only by `/api/auth/mfa/verify`), a correct code replaces it with a new *verified* session (no fixation); 5 wrong codes end the pending session. Enrolling signs out other sessions.
-- ✅ P9 **Enforcement**: `MFA_ENFORCEMENT=admins` (default in production) forces Super Administrators and Administrators to enrol before anything else works (session state `enroll_required`, 30 min); `all` for everyone; `off`. Users whose role requires MFA can't disable it. Admins with `members.manage` can reset a member's MFA (lost device) — subject to the existing "can't act on someone with more permissions" rule; it signs the member out everywhere and is audited.
-- ✅ P9 **Password change** (current password required; other sessions signed out) and **reset by email** (single-use 60-min link, hashed at rest, no account enumeration, earlier links revoked, all sessions signed out, MFA still required at the next sign-in; only when an email driver is configured).
+- ⛔ P9 **Two-step verification (TOTP)**: removed in Dec 2026 at the owner's request. Sign-in is password-only; the `users.mfa_*`, `sessions.mfa_state` and `mfa_recovery_codes` columns/table remain in the schema but are unused.
+- ✅ P9 **Password change** (current password required; other sessions signed out) and **reset by email** (single-use 60-min link, hashed at rest, no account enumeration, earlier links revoked, all sessions signed out; only when an email driver is configured).
 - ✅ P9 **Session list & remote sign-out** (own sessions only).
 - ⏳ Optional OIDC/SAML SSO, WebAuthn/passkeys, breached-password checks (not built).
 

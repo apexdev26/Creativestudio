@@ -8,7 +8,6 @@ import { rlsStatus } from "@/server/db/client";
 import type { AuthContext } from "@/server/auth/context";
 import { resetEnvCache } from "@/server/config/env";
 import { aiGenerationJobs, campaigns, metaAdAccounts, metaConnections, organizations, secretVault, sessions, users } from "@/server/db/schema";
-import { base32Decode, base32Encode, confirmMfaEnrollment, currentStep, disableMfa, getMfaStatus, matchTotp, regenerateRecoveryCodes, resetMemberMfa, startMfaEnrollment, totpAt, verifyLoginMfa } from "@/server/modules/auth/mfa";
 import { login, validateSessionToken } from "@/server/modules/auth/service";
 import { changePassword, listMySessions, requestPasswordReset, resetPassword, revokeMySession, revokeOtherSessions } from "@/server/modules/auth/account";
 import { setEmailSender } from "@/server/modules/email/service";
@@ -35,124 +34,25 @@ let owner: AuthContext;
 
 beforeEach(async () => {
   db = await freshDb();
-  delete process.env.MFA_ENFORCEMENT;
   resetEnvCache();
   ({ owner } = await bootstrapOrg());
 });
 
 afterEach(() => {
-  delete process.env.MFA_ENFORCEMENT;
   delete process.env.ENCRYPTION_KEY_PREVIOUS;
   resetEnvCache();
   setEmailSender(undefined);
   setErrorTransport(undefined);
 });
 
-/** Enrol `ctx` in MFA, returning the seed and recovery codes. */
-async function enrol(ctx: AuthContext) {
-  const { secret, otpauthUrl, qrDataUrl } = await startMfaEnrollment(ctx);
-  expect(otpauthUrl).toMatch(/^otpauth:\/\/totp\//);
-  expect(qrDataUrl).toMatch(/^data:image\/svg\+xml;base64,/);
-  const { recoveryCodes } = await confirmMfaEnrollment(ctx, { code: totpAt(secret, currentStep()) });
-  return { secret, recoveryCodes };
-}
-
-describe("TOTP", () => {
-  it("matches the RFC 6238 SHA-1 test vector and base32 round-trips", () => {
-    const secret = base32Encode(Buffer.from("12345678901234567890"));
-    expect(secret).toBe("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
-    expect(base32Decode(secret).toString()).toBe("12345678901234567890");
-    expect(totpAt(secret, Math.floor(59 / 30))).toBe("287082"); // RFC: 94287082 (8 digits)
-    expect(totpAt(secret, Math.floor(1111111109 / 30))).toBe("081804"); // RFC: 07081804
-  });
-
-  it("accepts ±1 step, rejects replays and malformed codes", () => {
-    const secret = base32Encode(randomBytes(20));
-    const now = Date.now();
-    const s = currentStep(now);
-    expect(matchTotp(secret, totpAt(secret, s), null, now)).toBe(s);
-    expect(matchTotp(secret, totpAt(secret, s + 1), null, now)).toBe(s + 1);
-    expect(matchTotp(secret, totpAt(secret, s + 3), null, now)).toBeNull();
-    expect(matchTotp(secret, totpAt(secret, s), s, now)).toBeNull(); // already used
-    expect(matchTotp(secret, "12a456", null, now)).toBeNull();
-  });
-});
-
-describe("MFA enrolment and sign-in", () => {
-  it("enrols, then requires a fresh code at sign-in (no replay) and rotates the session", async () => {
-    const { secret, recoveryCodes } = await enrol(owner);
-    expect(recoveryCodes).toHaveLength(10);
-    expect((await getMfaStatus(owner)).enabled).toBe(true);
-    // The seed is in the RLS vault, encrypted.
-    const vault = await withOrgScope(owner.organizationId, (tx) => tx.select().from(secretVault).where(eq(secretVault.ownerType, "user_mfa")));
-    expect(vault).toHaveLength(1);
-    expect(vault[0]!.ciphertext).not.toContain(secret);
-
-    const { session } = await login({ email: owner.email, password: PASSWORD }, {});
-    expect(session.mfaState).toBe("pending");
-    const pending = (await validateSessionToken(session.token))!;
-    expect(pending.mfaState).toBe("pending");
-    // The code used for enrolment can't be replayed.
-    await expect(verifyLoginMfa(pending, { code: totpAt(secret, currentStep()) }, {})).rejects.toMatchObject({ code: "validation_failed" });
-    const ok = await verifyLoginMfa(pending, { code: totpAt(secret, currentStep() + 1) }, {});
-    expect(ok.method).toBe("totp");
-    expect(await validateSessionToken(session.token)).toBeNull(); // pending session consumed
-    expect((await validateSessionToken(ok.session.token))!.mfaState).toBe("verified");
-  });
-
-  it("recovery codes work once; five wrong codes end the pending session", async () => {
-    const { recoveryCodes } = await enrol(owner);
-    const s1 = (await login({ email: owner.email, password: PASSWORD }, {})).session;
-    const p1 = (await validateSessionToken(s1.token))!;
-    expect((await verifyLoginMfa(p1, { code: recoveryCodes[0]!.toUpperCase() }, {})).method).toBe("recovery");
-    const s2 = (await login({ email: owner.email, password: PASSWORD }, {})).session;
-    const p2 = (await validateSessionToken(s2.token))!;
-    await expect(verifyLoginMfa(p2, { code: recoveryCodes[0]! }, {})).rejects.toMatchObject({ code: "validation_failed" });
-    for (let i = 0; i < 3; i++) await expect(verifyLoginMfa(p2, { code: "000000" }, {})).rejects.toMatchObject({ code: "validation_failed" });
-    await expect(verifyLoginMfa(p2, { code: "000000" }, {})).rejects.toMatchObject({ code: "unauthenticated" });
-    expect(await validateSessionToken(s2.token)).toBeNull();
-  });
-
-  it("enforces enrolment for admins, blocks disabling, and lets an admin reset a member", async () => {
-    process.env.MFA_ENFORCEMENT = "admins";
-    resetEnvCache();
-    const viewer = await addMember(db, owner, "viewer@example.test", "viewer");
+describe("sign-in (two-step verification removed)", () => {
+  it("password alone gives a full session, for admins too", async () => {
     const admin = await addMember(db, owner, "admin@example.test", "admin");
-    expect((await login({ email: viewer.email, password: PASSWORD }, {})).session.mfaState).toBe("none");
-    const adminLogin = await login({ email: admin.email, password: PASSWORD }, {});
-    expect(adminLogin.session.mfaState).toBe("enroll_required");
-
-    // API routes refuse half-signed-in sessions except the enrolment endpoints.
-    const cookie = `apex_session=${adminLogin.session.token}`;
-    const mk = (path: string, method = "GET") => new NextRequest(`http://localhost:3000${path}`, { method, headers: { host: "localhost:3000", origin: "http://localhost:3000", cookie } });
-    const none = { params: Promise.resolve({} as Record<string, never>) };
-    const companiesRes = await (await import("@/app/api/companies/route")).GET(mk("/api/companies"), none);
-    expect(companiesRes.status).toBe(403);
-    expect((await companiesRes.json()).error.code).toBe("mfa_enrollment_required");
-    expect((await (await import("@/app/api/me/security/route")).GET(mk("/api/me/security"), none)).status).toBe(200);
-
-    const adminCtx = { ...admin, sessionId: adminLogin.session.id };
-    const { secret } = await enrol(adminCtx);
-    await expect(disableMfa(adminCtx, { password: PASSWORD, code: totpAt(secret, currentStep() + 1) })).rejects.toMatchObject({ code: "forbidden" });
-    // Admin can't reset the Super Administrator (holds more permissions); the owner can reset the admin.
-    await enrol(owner);
-    await expect(resetMemberMfa(admin, owner.userId)).rejects.toMatchObject({ code: "forbidden" });
-    await resetMemberMfa(owner, admin.userId);
-    expect((await getMember(owner, admin.userId)).mfaEnabled).toBe(false);
-    expect(await db.select().from(sessions).where(eq(sessions.userId, admin.userId))).toHaveLength(0);
-    expect(await getSecret({ organizationId: owner.organizationId, ownerType: "user_mfa", ownerId: admin.userId })).toBeNull();
-  });
-
-  it("disabling needs password + code; new recovery codes need a TOTP code", async () => {
-    const { secret } = await enrol(owner);
-    await expect(disableMfa(owner, { password: "wrong-password-1", code: totpAt(secret, currentStep() + 1) })).rejects.toMatchObject({ code: "validation_failed" });
-    await expect(regenerateRecoveryCodes(owner, { code: "abcde-fghij" })).rejects.toMatchObject({ code: "validation_failed" });
-    const { recoveryCodes } = await regenerateRecoveryCodes(owner, { code: totpAt(secret, currentStep() + 1) });
-    expect(recoveryCodes).toHaveLength(10);
-    // Step +1 is used now: disabling with the same code is a replay.
-    await expect(disableMfa(owner, { password: PASSWORD, code: totpAt(secret, currentStep() + 1) })).rejects.toMatchObject({ code: "validation_failed" });
-    await disableMfa(owner, { password: PASSWORD, code: recoveryCodes[0]! });
-    expect((await getMfaStatus(owner)).enabled).toBe(false);
+    for (const email of [owner.email, admin.email]) {
+      const { session } = await login({ email, password: PASSWORD }, {});
+      expect(session.mfaState).toBe("none");
+      expect((await validateSessionToken(session.token))!.mfaState).toBe("none");
+    }
   });
 });
 

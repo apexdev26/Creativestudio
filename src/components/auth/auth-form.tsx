@@ -10,8 +10,7 @@ import { safeNextPath } from "@/lib/safe-redirect";
 type FieldDef = { name: string; label: string; type?: string; autoComplete?: string; hint?: string; defaultValue?: string; readOnly?: boolean; inputMode?: "numeric" | "text" };
 
 /**
- * Shared form for login / setup / accept-invite / MFA. Posts JSON, then navigates on success. When the
- * response says a second factor is needed (`mfa: pending | enroll_required`) it continues to that step.
+ * Shared form for login / setup / accept-invite. Posts JSON, then navigates on success.
  */
 export function AuthForm({
   title,
@@ -44,12 +43,10 @@ export function AuthForm({
     setFieldErrors({});
     const body = { ...Object.fromEntries(new FormData(e.currentTarget).entries()), ...extra };
     try {
-      const res = await api<{ mfa?: string } | undefined>(endpoint, { method: "POST", body });
+      await api(endpoint, { method: "POST", body });
       // Only same-site relative redirects (prevents open redirects via ?next=).
       const safe = safeNextPath(redirectTo);
-      const next = encodeURIComponent(safe);
-      const target = res?.mfa === "pending" ? `/login/mfa?next=${next}` : res?.mfa === "enroll_required" ? `/mfa-setup?next=${next}` : safe;
-      router.replace(target);
+      router.replace(safe);
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {

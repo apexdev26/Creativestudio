@@ -203,8 +203,7 @@ Prerequisites: a Meta connection with `ads_management` (+ `pages_manage_ads`), t
 
 ## 14. Account security (Phase 9)
 
-- **Two-step verification:** user menu → **Account security** → *Turn on* → scan the QR code with an authenticator app (Google/Microsoft Authenticator, 1Password, Authy…) → enter the 6-digit code → save the 10 recovery codes (shown once). Sign-in then asks for a code after the password; a recovery code works once if the phone is lost.
-- **Enforcement:** `MFA_ENFORCEMENT=admins` (default when `NODE_ENV=production`) makes Super Administrators and Administrators set it up at their next sign-in before they can use anything else; `all` = everyone; `off` = optional (default in development). Lost device: another admin opens the member's page → *Reset two-step verification* (signs them out everywhere).
+- **Two-step verification:** removed (Dec 2026). Sign-in is email + password only.
 - **Passwords:** *Account security* → change password (signs out your other devices). *Forgot your password?* on the sign-in page emails a one-time link (60 minutes) — needs an email driver (§10); without one, ask an admin.
 - **Sessions:** *Account security* lists signed-in devices; sign out one or all others.
 
@@ -277,7 +276,4 @@ Prerequisites: a Meta connection with `ads_management` (+ `pages_manage_ads`), t
 | PGlite "database is locked"/open errors in scripts | Stop `npm run dev` before running `db:migrate` / `db:seed:demo`. |
 | Redirect loop to `/login` | Clear cookies for localhost; ensure `APP_URL` matches the URL in your browser (CSRF origin check). |
 | Want a fresh local DB | Stop the server and delete `.data/` (all local data is lost). |
-| Signed in but every page sends you to "Set up two-step verification" | Your role requires MFA (`MFA_ENFORCEMENT`). Finish the setup, or set `MFA_ENFORCEMENT=off` in development. |
-| Lost authenticator and recovery codes | Another admin resets your two-step verification from your member page. For the last Super Administrator: `MFA_ENFORCEMENT=off`, then an operator clears `users.mfa_enabled_at` for that account directly in the database and you re-enrol. |
 | `/api/health/ready` shows `rls: degraded` | The database role is a superuser or has BYPASSRLS, or migrations haven't run. Use an ordinary role (§15). |
-| 401 `mfa_required` from the API | The session is waiting for the second sign-in step: finish it at `/login/mfa`. |

@@ -58,8 +58,6 @@ export const getCurrentContext = cache(async (): Promise<AuthContext | null> => 
 
 export async function requireContext(): Promise<AuthContext> {
   const any = await getAnySession();
-  if (any?.mfaState === "pending") redirect("/login/mfa");
-  if (any?.mfaState === "enroll_required") redirect("/mfa-setup");
   if (!isFullSession(any)) redirect("/login");
   return any;
 }

@@ -31,7 +31,6 @@ function toMemberDTO(u: typeof users.$inferSelect) {
     avatarUrl: u.avatarUrl,
     status: u.status,
     lastLoginAt: u.lastLoginAt,
-    mfaEnabled: !!u.mfaEnabledAt,
     createdAt: u.createdAt,
   };
 }

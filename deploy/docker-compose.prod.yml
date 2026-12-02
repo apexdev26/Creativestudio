@@ -48,7 +48,6 @@ x-app: &app
     SMTP_URL: ${SMTP_URL:-}
     RESEND_API_KEY: ${RESEND_API_KEY:-}
     AI_WORKER_MODE: external
-    MFA_ENFORCEMENT: ${MFA_ENFORCEMENT:-admins}
     RATE_LIMIT_STORE: database
     TRUSTED_PROXY_HOPS: "1" # Caddy appends the real client IP
     SENTRY_DSN: ${SENTRY_DSN:-}

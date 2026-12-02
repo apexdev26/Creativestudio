@@ -8,7 +8,6 @@ import { listRoles } from "@/server/modules/rbac/roles";
 import { listAuditLogs } from "@/server/modules/audit/service";
 import { Avatar, Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
 import { MemberEditor } from "@/components/team/member-editor";
-import { ResetMfaButton } from "@/components/team/reset-mfa-button";
 import { formatDateTime, humanizeAction, timeAgo } from "@/lib/utils";
 
 export default async function MemberPage({ params }: { params: Promise<{ id: string }> }) {
@@ -35,15 +34,9 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
             {member.name} <Badge variant={member.status === "active" ? "success" : member.status === "invited" ? "warning" : "outline"}>{member.status}</Badge>
           </h1>
           <p className="text-sm text-muted-foreground">
-            {member.email} · joined {formatDateTime(member.createdAt)} · last sign-in {member.lastLoginAt ? timeAgo(member.lastLoginAt) : "never"} ·{" "}
-            two-step verification {member.mfaEnabled ? "on" : "off"}
+            {member.email} · joined {formatDateTime(member.createdAt)} · last sign-in {member.lastLoginAt ? timeAgo(member.lastLoginAt) : "never"}
           </p>
         </div>
-        {canManage && member.mfaEnabled && member.id !== page.ctx.userId ? (
-          <div className="ml-auto">
-            <ResetMfaButton memberId={member.id} name={member.name} />
-          </div>
-        ) : null}
       </div>
       <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
         <div className="flex flex-col gap-4">

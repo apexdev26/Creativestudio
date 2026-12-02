@@ -66,11 +66,6 @@ const schema = z.object({
   /** inline = worker runs inside the web server (dev/PGlite); external = `npm run worker`; off = no worker. */
   AI_WORKER_MODE: z.enum(["inline", "external", "off"]).optional(),
   WORKER_POLL_MS: z.coerce.number().int().min(500).max(60_000).default(3000),
-  /**
-   * TOTP MFA enforcement: admins (Super Administrator + Administrator must enrol), all (every user), off.
-   * Default: admins in production, off otherwise.
-   */
-  MFA_ENFORCEMENT: z.enum(["admins", "all", "off"]).optional(),
   /** memory (single instance) | database (shared across instances). Default: database when DATABASE_URL is set. */
   RATE_LIMIT_STORE: z.enum(["memory", "database"]).optional(),
   /** Optional Sentry DSN (https://<key>@<host>/<projectId>); errors are scrubbed before sending. */
@@ -121,11 +116,6 @@ export function env(): Env {
   }
   cached = parsed.data;
   return cached;
-}
-
-export function mfaEnforcement(): "admins" | "all" | "off" {
-  const e = env();
-  return e.MFA_ENFORCEMENT ?? (e.NODE_ENV === "production" ? "admins" : "off");
 }
 
 export function rateLimitStore(): "memory" | "database" {

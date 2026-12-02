@@ -8,7 +8,7 @@ export const POST = publicRoute(
   async (req, { ip }) => {
     const body = await parseJson(req, acceptInviteSchema);
     const { user, session } = await acceptInvitation(body, { ip, userAgent: req.headers.get("user-agent") });
-    const res = NextResponse.json({ user: { id: user.id, email: user.email, name: user.name }, mfa: session.mfaState });
+    const res = NextResponse.json({ user: { id: user.id, email: user.email, name: user.name }});
     res.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions(session.expiresAt));
     return res;
   },

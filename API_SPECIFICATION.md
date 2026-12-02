@@ -33,31 +33,22 @@ Base URL: `{APP_URL}/api` · JSON over HTTPS · Status: ✅ implemented & tested
 | Method | Path | Auth | Body | Response | |
 |---|---|---|---|---|---|
 | POST | `/auth/setup` | public (first run only) | `{organizationName, name, email, password}` | `201 {user}` + cookie; `409` once setup done | ✅ |
-| POST | `/auth/login` | public | `{email, password}` | `200 {user, mfa}` + cookie. `mfa`: `none` (signed in) · `pending` (enter a code next; cookie only accepted by `/auth/mfa/verify`, 10 min) · `enroll_required` (role requires MFA; only enrolment endpoints accepted, 30 min) | ✅ |
-| POST | `/auth/mfa/verify` | pending session | `{code}` (6-digit TOTP or a recovery code) | `200 {ok, method}` + **new** cookie (pending session deleted); 422 wrong code; 5 wrong codes → session ended (401) | ✅ P9 |
 | POST | `/auth/password-reset/request` | public | `{email}` | always `202 {ok, emailEnabled}` (no enumeration); emails a single-use 60-min link to active accounts when an email driver is configured | ✅ P9 |
 | POST | `/auth/password-reset/confirm` | public | `{token, password}` | `200`; signs out every session; 400 invalid/used/expired link | ✅ P9 |
 | POST | `/auth/logout` | session | — | `200 {ok}`; cookie cleared, session deleted | ✅ |
 | POST | `/auth/accept-invite` | public | `{token, name, password}` | `200 {user}` + cookie; single-use token | ✅ |
-| GET | `/auth/me` | session (also enroll_required) | — | `{id,name,email,organizationId,roles[],permissions[],companyPermissions{},accessAll,mfaState}` | ✅ |
+| GET | `/auth/me` | session | — | `{id,name,email,organizationId,roles[],permissions[],companyPermissions{},accessAll}` | ✅ |
 
 ### Account security (Phase 9) ✅
-Half-signed-in sessions get `401 mfa_required` / `403 mfa_enrollment_required` from every other endpoint.
 
 | Method | Path | Session | Body | Response |
 |---|---|---|---|---|
-| GET | `/me/security` | full or enroll_required | — | `{enabled, enabledAt, required, enforcement, recoveryCodesRemaining}` |
-| POST | `/me/mfa/setup` | full or enroll_required | — | `{secret (base32), otpauthUrl, qrDataUrl}` — seed stored as *pending* in the RLS vault until confirmed |
-| POST | `/me/mfa/confirm` | full or enroll_required | `{code}` | `{recoveryCodes[10]}` (shown once) + new verified cookie; other sessions signed out |
-| POST | `/me/mfa/disable` | full | `{password, code}` | 403 if the role requires MFA |
-| POST | `/me/mfa/recovery-codes` | full | `{code}` (TOTP) | `{recoveryCodes[10]}`; previous codes invalidated |
 | POST | `/me/password` | full | `{currentPassword, newPassword}` | signs out other sessions |
 | GET | `/me/sessions` | full | — | `{sessions:[{id, createdAt, lastSeenAt, ipAddress, userAgent, current}]}` |
 | DELETE | `/me/sessions/:id` | full | — | own sessions only (404 otherwise) |
 | POST | `/me/sessions/revoke-others` | full | — | `{revoked}` |
-| POST | `/members/:id/mfa-reset` | `members.manage` | — | clears the member's MFA + signs them out; can't target someone with more permissions or yourself |
 
-MFA, password, session and reset endpoints are rate-limited (10 / 15 min per IP for MFA, 5 / 15 min for resets).
+Password, session and reset endpoints are rate-limited (5 / 15 min per IP for resets).
 
 Password policy: ≥12 chars, letters + numbers.
 

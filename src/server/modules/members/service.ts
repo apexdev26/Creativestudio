@@ -3,7 +3,7 @@ import { and, asc, eq, ilike, inArray, isNull, or, type SQL } from "drizzle-orm"
 import { getDb } from "@/server/db/client";
 import { companies, companyMembers, invitations, roles, userRoles, users } from "@/server/db/schema";
 import type { AuthContext } from "@/server/auth/context";
-import { authorize, authorizeAnywhere, canAccessCompany, getAccess } from "@/server/modules/rbac/access";
+import { authorize, authorizeAnywhere, can, canAccessCompany, getAccess, loadAccessProfile } from "@/server/modules/rbac/access";
 import { assertCanGrant, loadRoles, otherActiveSuperAdmins } from "@/server/modules/rbac/roles";
 import { recordAudit } from "@/server/modules/audit/service";
 import { notify } from "@/server/modules/notifications/service";
@@ -231,6 +231,11 @@ export async function updateMember(ctx: AuthContext, id: string, input: unknown)
   let nextStatus = target.status;
   if (data.status === "deactivated") nextStatus = "deactivated";
   if (data.status === "active" && target.status === "deactivated") nextStatus = target.passwordHash ? "active" : "invited";
+  const approving = data.status === "active" && target.status === "pending";
+  if (approving) {
+    if (newDefs.length === 0) throw badRequest("Give the member at least one role before approving");
+    nextStatus = "active";
+  }
 
   const updated = await db.transaction(async (tx) => {
     const [u] = await tx
@@ -259,7 +264,7 @@ export async function updateMember(ctx: AuthContext, id: string, input: unknown)
     await recordAudit(
       ctx,
       {
-        action: deactivating ? "member.deactivate" : data.status === "active" ? "member.reactivate" : "member.update",
+        action: approving ? "member.approve" : deactivating && target.status === "pending" ? "member.reject" : deactivating ? "member.deactivate" : data.status === "active" ? "member.reactivate" : "member.update",
         entityType: "user",
         entityId: id,
         previousValue: prev,
@@ -270,7 +275,17 @@ export async function updateMember(ctx: AuthContext, id: string, input: unknown)
     return u!;
   });
   if (deactivating) await revokeUserSessions(id);
-  if (data.roleIds && id !== ctx.userId) {
+  if (approving) {
+    await notify({
+      organizationId: ctx.organizationId,
+      userId: id,
+      type: "member.approved",
+      title: "Your account was approved",
+      body: `You can now sign in. Roles: ${newDefs.map((r) => r.name).join(", ")}`,
+      link: "/dashboard",
+      email: true,
+    });
+  } else if (data.roleIds && id !== ctx.userId) {
     await notify({ organizationId: ctx.organizationId, userId: id, type: "member.roles_changed", title: "Your roles were updated", body: `Roles: ${newDefs.map((r) => r.name).join(", ")}`, link: "/team" });
   }
   return toMemberDTO(updated);
@@ -390,4 +405,19 @@ export async function getMe(ctx: AuthContext) {
     companyPermissions: Object.fromEntries([...access.companyPermissions].map(([k, v]) => [k, [...v]])),
     accessAll: access.accessAll,
   };
+}
+
+/** In-app (+ email) notification to every active member who can manage members. */
+export async function notifyMemberManagers(
+  organizationId: string,
+  n: { type: string; title: string; body?: string; link?: string },
+) {
+  const db = await getDb();
+  const candidates = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.organizationId, organizationId), eq(users.status, "active"), isNull(users.deletedAt)));
+  const managers: string[] = [];
+  for (const c of candidates) if (can(await loadAccessProfile(db, c.id), "members.manage")) managers.push(c.id);
+  await notify(managers.slice(0, 50).map((userId) => ({ organizationId, userId, ...n, email: true })));
 }

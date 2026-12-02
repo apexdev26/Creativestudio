@@ -4,14 +4,14 @@ import { getPageContext, guard } from "@/server/auth/page";
 import { listMembers } from "@/server/modules/members/service";
 import { listRoles } from "@/server/modules/rbac/roles";
 import { memberListQuerySchema } from "@/lib/validation/member";
-import { Avatar, Badge, Card, EmptyState, Input, PageHeader, Select, TBody, TD, TH, THead, TR, Table } from "@/components/ui/primitives";
+import { Alert, Avatar, Badge, Card, EmptyState, Input, PageHeader, Select, TBody, TD, TH, THead, TR, Table } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { InviteDialog } from "@/components/team/invite-dialog";
 import { formatDate, timeAgo } from "@/lib/utils";
 
 export const metadata = { title: "Team & Members" };
 
-const STATUS_VARIANT = { active: "success", invited: "warning", deactivated: "outline" } as const;
+const STATUS_VARIANT = { active: "success", invited: "warning", pending: "warning", deactivated: "outline" } as const;
 
 export default async function TeamPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const page = await getPageContext();
@@ -34,12 +34,20 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           ) : null
         }
       />
+      {canManage && members.some((m) => m.status === "pending") && query.status !== "pending" ? (
+        <Link href="/team?status=pending" className="mb-4 block">
+          <Alert variant="warning">
+            {members.filter((m) => m.status === "pending").length} sign-up request(s) waiting for approval — review them.
+          </Alert>
+        </Link>
+      ) : null}
       <form className="mb-4 flex flex-col gap-2 sm:flex-row" role="search">
         <Input name="q" defaultValue={query.q} placeholder="Search name or email" className="sm:max-w-xs" />
         <Select name="status" defaultValue={query.status} className="sm:w-40" aria-label="Status">
           <option value="all">All statuses</option>
           <option value="active">Active</option>
           <option value="invited">Invited</option>
+          <option value="pending">Awaiting approval</option>
           <option value="deactivated">Deactivated</option>
         </Select>
         <Select name="companyId" defaultValue={query.companyId ?? ""} className="sm:w-56" aria-label="Company">

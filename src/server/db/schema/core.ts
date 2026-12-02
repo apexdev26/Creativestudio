@@ -18,7 +18,7 @@ export const organizations = pgTable("organizations", {
   ...timestamps,
 });
 
-export const USER_STATUSES = ["active", "invited", "deactivated"] as const;
+export const USER_STATUSES = ["active", "invited", "pending", "deactivated"] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 export type SessionMfaState = "none" | "verified" | "pending" | "enroll_required";
 
@@ -50,7 +50,7 @@ export const users = pgTable(
   },
   (t) => [
     index("users_org_status_idx").on(t.organizationId, t.status),
-    check("users_status_chk", sql`${t.status} in ('active','invited','deactivated')`),
+    check("users_status_chk", sql`${t.status} in ('active','invited','pending','deactivated')`),
     check("users_email_lower_chk", sql`${t.email} = lower(${t.email})`),
   ],
 );

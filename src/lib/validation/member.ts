@@ -30,7 +30,7 @@ export const unassignCompanySchema = z.object({ userId: z.uuid(), companyId: z.u
 
 export const memberListQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
-  status: z.enum(["active", "invited", "deactivated", "all"]).optional().default("all"),
+  status: z.enum(["active", "invited", "pending", "deactivated", "all"]).optional().default("all"),
   companyId: z.uuid().optional(),
 });
 

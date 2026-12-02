@@ -37,6 +37,7 @@ Base URL: `{APP_URL}/api` · JSON over HTTPS · Status: ✅ implemented & tested
 | POST | `/auth/password-reset/confirm` | public | `{token, password}` | `200`; signs out every session; 400 invalid/used/expired link | ✅ P9 |
 | POST | `/auth/logout` | session | — | `200 {ok}`; cookie cleared, session deleted | ✅ |
 | POST | `/auth/accept-invite` | public | `{token, name, password}` | `200 {user}` + cookie; single-use token | ✅ |
+| POST | `/auth/signup` | public | `{name, email, password}` | `202 {ok}` — creates a **pending** account (no roles, can't sign in) and notifies member managers; same response for existing emails; 5 / hour per IP; `403` when `SELF_SIGNUP=off` | ✅ |
 | GET | `/auth/me` | session | — | `{id,name,email,organizationId,roles[],permissions[],companyPermissions{},accessAll}` | ✅ |
 
 ### Account security (Phase 9) ✅
@@ -81,7 +82,7 @@ Password policy: ≥12 chars, letters + numbers.
 | GET | `/members?q=&status=&companyId=` | `members.view` | Each: `roles[]` (org-wide), `companies[]` (filtered to caller's visible companies, with `isApprover`, company `roles[]`). Never includes password data | ✅ |
 | POST | `/members` | `members.manage` | `{email,name,roleIds[≥1],companies?:[{companyId,isApprover}]}` → `201 {member, inviteUrl, expiresAt}`. Invite link is one-time, 7-day expiry; only its hash is stored | ✅ |
 | GET | `/members/:id` | `members.view` | | ✅ |
-| PATCH | `/members/:id` | `members.manage` | `{name?, roleIds?, status?: "active"\|"deactivated"}`. Deactivation revokes sessions. Can't deactivate self; must keep ≥1 active Super Admin; can't grant/modify roles beyond own permissions | ✅ |
+| PATCH | `/members/:id` | `members.manage` | `{name?, roleIds?, status?: "active"\|"deactivated"}`. Deactivation revokes sessions. **Approving a sign-up:** `status: "active"` on a `pending` member (needs ≥1 role, e.g. in the same request); `status: "deactivated"` rejects it. Can't deactivate self; must keep ≥1 active Super Admin; can't grant/modify roles beyond own permissions | ✅ |
 | POST | `/members/:id/resend-invite` | `members.manage` | New link; previous pending links invalidated | ✅ |
 | POST | `/members/assign-company` | `members.manage` | `{userId, companyId, isApprover?, roleIds?[]}` (company-scoped roles). Upsert. Notifies assignee | ✅ |
 | POST | `/members/unassign-company` | `members.manage` | `{userId, companyId}` — also removes company-scoped roles | ✅ |

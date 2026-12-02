@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth/auth-form";
-import { isSetupComplete } from "@/server/modules/auth/service";
+import { isSetupComplete, selfSignupEnabled } from "@/server/modules/auth/service";
 import { getCurrentContext } from "@/server/auth/session";
 import { safeNextPath } from "@/lib/safe-redirect";
 
@@ -25,9 +25,19 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         { name: "password", label: "Password", type: "password", autoComplete: "current-password" },
       ]}
       footer={
-        <Link href="/forgot-password" className="text-center text-xs text-muted-foreground hover:text-foreground hover:underline">
-          Forgot your password?
-        </Link>
+        <div className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
+          <Link href="/forgot-password" className="hover:text-foreground hover:underline">
+            Forgot your password?
+          </Link>
+          {selfSignupEnabled() ? (
+            <span>
+              New here?{" "}
+              <Link href="/signup" className="font-medium text-primary hover:underline">
+                Create an account
+              </Link>
+            </span>
+          ) : null}
+        </div>
       }
     />
   );

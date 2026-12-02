@@ -1,0 +1,72 @@
+# CI: typecheck, tests (embedded PGlite, fake Meta/AI — no external calls, no secrets needed),
+# production build, dependency audit, migrations against a real Postgres (as a non-superuser role,
+# so RLS is exercised), and a Docker image build.
+# NOTE: this repository has no git remote yet; the workflow is ready for when it's pushed to GitHub.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Production build
+        run: |
+          export SESSION_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")
+          export ENCRYPTION_KEY=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")
+          npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: apex
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Create non-superuser app role
+        run: |
+          psql "postgres://postgres:postgres@localhost:5432/apex" -v ON_ERROR_STOP=1 -c "CREATE ROLE apex_app LOGIN PASSWORD 'ci' NOSUPERUSER NOBYPASSRLS; GRANT CONNECT, CREATE ON DATABASE apex TO apex_app; GRANT USAGE, CREATE ON SCHEMA public TO apex_app;"
+      - name: Migrate as the app role
+        env:
+          DATABASE_URL: postgres://apex_app:ci@localhost:5432/apex
+        run: |
+          export SESSION_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")
+          export ENCRYPTION_KEY=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")
+          npm run db:migrate
+          psql "$DATABASE_URL" -tAc "select relrowsecurity and relforcerowsecurity from pg_class where relname='secret_vault'" | grep -q t
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t apex-ads:ci .

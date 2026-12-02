@@ -1,0 +1,21 @@
+node_modules
+.next
+.next-*
+.data
+coverage
+# Secrets must never enter the image: real values are injected at runtime.
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+deploy/backups
+*.zip
+*.tsbuildinfo
+npm-debug.log*
+.claude
+.git
+.github
+tests
+Dockerfile
+docker-compose.yml

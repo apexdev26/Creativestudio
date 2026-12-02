@@ -1,0 +1,20 @@
+# HTTPS reverse proxy. Caddy obtains and renews a Let's Encrypt certificate for $DOMAIN automatically
+# (the domain's DNS A record must point at this server and ports 80/443 must be open).
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	# Uploads are up to 100 MB (videos).
+	request_body {
+		max_size 110MB
+	}
+	reverse_proxy web:3000 {
+		# Publishing and report generation can take a while.
+		transport http {
+			read_timeout 5m
+			write_timeout 5m
+		}
+	}
+}

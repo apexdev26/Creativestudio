@@ -1,0 +1,2 @@
+ALTER TABLE "users" DROP CONSTRAINT "users_status_chk";--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_status_chk" CHECK ("users"."status" in ('active','invited','pending','deactivated'));

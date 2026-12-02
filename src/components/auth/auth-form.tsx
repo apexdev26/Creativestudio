@@ -10,7 +10,8 @@ import { safeNextPath } from "@/lib/safe-redirect";
 type FieldDef = { name: string; label: string; type?: string; autoComplete?: string; hint?: string; defaultValue?: string; readOnly?: boolean; inputMode?: "numeric" | "text" };
 
 /**
- * Shared form for login / setup / accept-invite. Posts JSON, then navigates on success.
+ * Shared form for login / setup / accept-invite / sign-up. Posts JSON, then navigates on success — or, when
+ * `successMessage` is set, shows that message in place of the form instead of navigating.
  */
 export function AuthForm({
   title,
@@ -21,6 +22,7 @@ export function AuthForm({
   extra,
   redirectTo = "/dashboard",
   footer,
+  successMessage,
 }: {
   title: string;
   description?: string;
@@ -30,11 +32,13 @@ export function AuthForm({
   extra?: Record<string, string>;
   redirectTo?: string;
   footer?: React.ReactNode;
+  successMessage?: string;
 }) {
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
+  const [done, setDone] = React.useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -44,6 +48,11 @@ export function AuthForm({
     const body = { ...Object.fromEntries(new FormData(e.currentTarget).entries()), ...extra };
     try {
       await api(endpoint, { method: "POST", body });
+      if (successMessage) {
+        setDone(true);
+        setPending(false);
+        return;
+      }
       // Only same-site relative redirects (prevents open redirects via ?next=).
       const safe = safeNextPath(redirectTo);
       router.replace(safe);
@@ -64,6 +73,12 @@ export function AuthForm({
         {description ? <CardDescription className="text-sm">{description}</CardDescription> : null}
       </CardHeader>
       <CardContent>
+        {done ? (
+          <div className="flex flex-col gap-4">
+            <Alert variant="success">{successMessage}</Alert>
+            {footer}
+          </div>
+        ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
           {error ? <Alert variant="error">{error}</Alert> : null}
           {fields.map((f) => (
@@ -87,6 +102,7 @@ export function AuthForm({
           </Button>
           {footer}
         </form>
+        )}
       </CardContent>
     </Card>
   );

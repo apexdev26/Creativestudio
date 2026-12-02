@@ -438,3 +438,11 @@ Decisions taken with the user: RLS on **secrets tables only**, **Docker image** 
 - **Dev-only advisories:** `npm audit` reports 4 moderate issues in `drizzle-kit` dev tooling (not shipped; production dependencies: 0).
 - **No git repository in this environment** — initialise git and push to GitHub so the CI workflow runs and changes are tracked.
 
+
+
+## Self sign-up with admin approval (Dec 2026)
+- [x] `/signup` page + `POST /api/auth/signup` (rate-limited, no account enumeration, password policy) — creates a `pending` user with no roles
+- [x] Pending users can't sign in (clear "waiting for approval" message after a correct password)
+- [x] Member managers notified (in-app + email when configured); Team list filter + banner; member page Approve (requires ≥1 role) / Reject
+- [x] Migration `0010_self_signup` (adds `pending` to `users_status_chk`); `SELF_SIGNUP=approval|off`
+- [x] Tests: `tests/signup.test.ts`

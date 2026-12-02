@@ -109,7 +109,7 @@ export function CompanyMembers({
                 </TD>
                 <TD>{m.isApprover ? <Badge variant="success">Approver</Badge> : <span className="text-xs text-muted-foreground">—</span>}</TD>
                 <TD>
-                  <Badge variant={m.status === "active" ? "success" : m.status === "invited" ? "warning" : "outline"}>{m.status}</Badge>
+                  <Badge variant={m.status === "active" ? "success" : m.status === "invited" || m.status === "pending" ? "warning" : "outline"}>{m.status}</Badge>
                 </TD>
                 {canManage ? (
                   <TD className="text-right">

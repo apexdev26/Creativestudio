@@ -38,6 +38,12 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(256),
 });
 
+export const signupSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: z.email().max(254).transform((e) => e.toLowerCase()),
+  password: passwordSchema,
+});
+
 export const acceptInviteSchema = z.object({
   token: z.string().min(20).max(200),
   name: z.string().trim().min(1).max(120),
@@ -145,6 +151,9 @@ export async function login(input: z.input<typeof loginSchema>, meta: RequestMet
       status: "failure",
     });
     throw invalid;
+  }
+  if (user.status === "pending") {
+    throw new AppError("forbidden", "Your account is waiting for an administrator's approval. You can sign in once it's approved.");
   }
   if (user.status !== "active") throw invalid;
   await db
@@ -281,3 +290,41 @@ export async function acceptInvitation(input: z.input<typeof acceptInviteSchema>
   return { user, session };
 }
 
+
+export function selfSignupEnabled() {
+  return env().SELF_SIGNUP !== "off";
+}
+
+/**
+ * Self sign-up from the login page. Creates a `pending` account with no roles (it can't sign in or see
+ * anything) and notifies everyone who can manage members. The response is the same whether or not the
+ * email is already registered, so it can't be used to discover accounts.
+ */
+export async function requestSignup(input: z.input<typeof signupSchema>, meta: RequestMeta) {
+  if (!selfSignupEnabled()) throw new AppError("forbidden", "Sign-up is turned off. Ask an administrator for an invitation.");
+  const data = signupSchema.parse(input);
+  const db = await getDb();
+  const [org] = await db.select().from(organizations).orderBy(organizations.createdAt).limit(1);
+  if (!org) throw badRequest("The organization hasn't been set up yet.");
+  const passwordHash = await hashPassword(data.password); // always hash: equal timing for new and existing emails
+  const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, data.email));
+  if (existing) return { ok: true as const };
+  const [user] = await db
+    .insert(users)
+    .values({ organizationId: org.id, email: data.email, name: data.name, passwordHash, status: "pending" })
+    .onConflictDoNothing()
+    .returning();
+  if (!user) return { ok: true as const };
+  await recordAudit(
+    { organizationId: org.id, userId: user.id, email: user.email, ...meta },
+    { action: "member.signup_request", entityType: "user", entityId: user.id, newValue: { email: user.email, name: user.name } },
+  );
+  const { notifyMemberManagers } = await import("@/server/modules/members/service");
+  await notifyMemberManagers(org.id, {
+    type: "member.signup_request",
+    title: `${user.name} wants to join`,
+    body: `${user.email} signed up and is waiting for approval. Open their profile to give them a role and approve, or reject.`,
+    link: `/team/${user.id}`,
+  });
+  return { ok: true as const };
+}

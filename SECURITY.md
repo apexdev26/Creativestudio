@@ -20,6 +20,7 @@ Status: **✅ implemented & tested** · ⏳ planned / not built. Last reviewed i
 - ⛔ P9 **Two-step verification (TOTP)**: removed in Dec 2026 at the owner's request. Sign-in is password-only; the `users.mfa_*`, `sessions.mfa_state` and `mfa_recovery_codes` columns/table remain in the schema but are unused.
 - ✅ P9 **Password change** (current password required; other sessions signed out) and **reset by email** (single-use 60-min link, hashed at rest, no account enumeration, earlier links revoked, all sessions signed out; only when an email driver is configured).
 - ✅ P9 **Session list & remote sign-out** (own sessions only).
+- ✅ **Self sign-up with approval** (Dec 2026): `/signup` creates a `pending` account with no roles; it can't sign in until someone with `members.manage` approves it with ≥1 role (same can't-grant-beyond-own-permissions rule). Identical response for existing emails (no enumeration, existing accounts untouched), password policy enforced, 5 requests/hour per IP, audited (`member.signup_request` / `member.approve` / `member.reject`). `SELF_SIGNUP=off` disables it.
 - ⏳ Optional OIDC/SAML SSO, WebAuthn/passkeys, breached-password checks (not built).
 
 ## 3. Authorization & tenant isolation ✅

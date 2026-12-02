@@ -31,7 +31,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         <Avatar name={member.name} className="size-12 rounded-full text-base" />
         <div>
           <h1 className="flex items-center gap-2 text-xl font-semibold">
-            {member.name} <Badge variant={member.status === "active" ? "success" : member.status === "invited" ? "warning" : "outline"}>{member.status}</Badge>
+            {member.name} <Badge variant={member.status === "active" ? "success" : member.status === "invited" || member.status === "pending" ? "warning" : "outline"}>{member.status}</Badge>
           </h1>
           <p className="text-sm text-muted-foreground">
             {member.email} · joined {formatDateTime(member.createdAt)} · last sign-in {member.lastLoginAt ? timeAgo(member.lastLoginAt) : "never"}

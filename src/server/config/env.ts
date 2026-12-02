@@ -66,6 +66,8 @@ const schema = z.object({
   /** inline = worker runs inside the web server (dev/PGlite); external = `npm run worker`; off = no worker. */
   AI_WORKER_MODE: z.enum(["inline", "external", "off"]).optional(),
   WORKER_POLL_MS: z.coerce.number().int().min(500).max(60_000).default(3000),
+  /** Self sign-up from the login page: "approval" (account waits for an admin) or "off". Default approval. */
+  SELF_SIGNUP: z.enum(["approval", "off"]).default("approval"),
   /** memory (single instance) | database (shared across instances). Default: database when DATABASE_URL is set. */
   RATE_LIMIT_STORE: z.enum(["memory", "database"]).optional(),
   /** Optional Sentry DSN (https://<key>@<host>/<projectId>); errors are scrubbed before sending. */

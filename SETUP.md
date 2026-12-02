@@ -204,6 +204,7 @@ Prerequisites: a Meta connection with `ads_management` (+ `pages_manage_ads`), t
 ## 14. Account security (Phase 9)
 
 - **Two-step verification:** removed (Dec 2026). Sign-in is email + password only.
+- **Create an account (self sign-up):** the sign-in page links to `/signup`. The new account is *pending*: it can't sign in and has no roles. Everyone with *Manage members* gets a notification; open **Team → the member → pick roles → Approve** (or *Reject*). Turn it off with `SELF_SIGNUP=off`.
 - **Passwords:** *Account security* → change password (signs out your other devices). *Forgot your password?* on the sign-in page emails a one-time link (60 minutes) — needs an email driver (§10); without one, ask an admin.
 - **Sessions:** *Account security* lists signed-in devices; sign out one or all others.
 

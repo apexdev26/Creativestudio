@@ -90,6 +90,19 @@ export function MemberEditor({
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {invite ? <InviteLinkBox url={invite.inviteUrl} expiresAt={invite.expiresAt} /> : null}
+          {member.status === "pending" ? (
+            <div className="flex flex-col gap-2">
+              <Alert variant="warning">This person signed up and is waiting for approval. Pick at least one role above, then approve.</Alert>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" disabled={pending || roleIds.length === 0} onClick={() => call({ name, roleIds, status: "active" }, "Member approved. They can sign in now.")}>
+                  Approve with selected roles
+                </Button>
+                <Button variant="destructive" size="sm" disabled={pending} onClick={() => confirm("Reject this sign-up request?") && call({ status: "deactivated" }, "Request rejected.")}>
+                  Reject
+                </Button>
+              </div>
+            </div>
+          ) : (
           <div className="flex flex-wrap gap-2">
             {member.status === "invited" ? (
               <Button variant="outline" size="sm" onClick={resend} disabled={pending}>
@@ -111,6 +124,7 @@ export function MemberEditor({
               </Button>
             )}
           </div>
+          )}
         </CardContent>
       </Card>
     </div>

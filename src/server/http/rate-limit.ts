@@ -86,7 +86,7 @@ export const RATE_LIMITS = {
   login: { name: "login", limit: 10, windowMs: 15 * 60_000 },
   setup: { name: "setup", limit: 5, windowMs: 15 * 60_000 },
   invite: { name: "invite-accept", limit: 10, windowMs: 15 * 60_000 },
-  mfa: { name: "mfa", limit: 10, windowMs: 15 * 60_000 },
+  signup: { name: "signup", limit: 5, windowMs: 60 * 60_000 },
   passwordReset: { name: "password-reset", limit: 5, windowMs: 15 * 60_000 },
   apiRead: { name: "api-read", limit: 600, windowMs: 60_000 },
   apiWrite: { name: "api-write", limit: 120, windowMs: 60_000 },

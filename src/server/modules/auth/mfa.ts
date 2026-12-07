@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import QRCode from "qrcode";
 import { getDb, type DbOrTx } from "@/server/db/client";
-import { mfaRecoveryCodes, organizations, roles, sessions, userRoles, users } from "@/server/db/schema";
+import { mfaRecoveryCodes, roles, sessions, userRoles, users } from "@/server/db/schema";
 import type { AuthContext } from "@/server/auth/context";
 import { mfaEnforcement } from "@/server/config/env";
 import { AppError, badRequest, conflict, forbidden, notFound } from "@/server/http/errors";
@@ -15,6 +15,7 @@ import { recordAudit } from "@/server/modules/audit/service";
 import { authorize } from "@/server/modules/rbac/access";
 import { assertCanGrant, loadRoles } from "@/server/modules/rbac/roles";
 import { createSession, type RequestMeta } from "./service";
+import { getBranding } from "@/server/modules/branding/service";
 
 /**
  * TOTP multi-factor authentication (RFC 6238: HMAC-SHA1, 30 s steps, 6 digits, ±1 step tolerance).
@@ -27,7 +28,6 @@ const DIGITS = 6;
 const WINDOW = 1;
 const MAX_FAILED = 5;
 const RECOVERY_CODES = 10;
-const ISSUER = "Apex Ads";
 export const MFA_ROLE_KEYS = ["super_admin", "admin"] as const;
 
 // ── TOTP primitives ─────────────────────────────────────────────────────────────
@@ -170,6 +170,19 @@ async function recordFailure(user: typeof users.$inferSelect, ctx: AuthContext, 
   return failed >= MAX_FAILED;
 }
 
+/**
+ * Re-authentication helper for sensitive account changes: when the user has MFA on, require a valid
+ * TOTP or recovery code (same replay protection and failure counting as sign-in). No-op without MFA.
+ */
+export async function requireSecondFactorIfEnabled(ctx: AuthContext, code: string | undefined, db: DbOrTx) {
+  const u = await loadUser(ctx.userId, db);
+  if (!u.mfaEnabledAt) return;
+  if (!code || !(await checkSecondFactor(u, code, db))) {
+    if (code) await recordFailure(u, ctx, db);
+    throw new AppError("validation_failed", "Enter a current code from your authenticator app.", { fieldErrors: { code: ["Code required"] } });
+  }
+}
+
 // ── Status & enrolment ──────────────────────────────────────────────────────────
 
 export async function getMfaStatus(ctx: AuthContext) {
@@ -195,9 +208,11 @@ export async function startMfaEnrollment(ctx: AuthContext) {
   if (u.mfaEnabledAt) throw conflict("Two-step verification is already on. Turn it off first to set up a new device.");
   const secret = base32Encode(randomBytes(20));
   await putSecret({ organizationId: u.organizationId, ownerType: "user_mfa_pending", ownerId: u.id }, secret, db);
-  const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, u.organizationId));
-  const label = encodeURIComponent(`${ISSUER}${org ? ` (${org.name})` : ""}:${u.email}`);
-  const otpauthUrl = `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(ISSUER)}&algorithm=SHA1&digits=${DIGITS}&period=${STEP_SECONDS}`;
+  // The authenticator app shows the branded app and company names (Settings → Branding).
+  const brand = await getBranding(u.organizationId);
+  const issuer = brand.appName.replace(/:/g, " ");
+  const label = encodeURIComponent(`${issuer} (${brand.companyName.replace(/:/g, " ")}):${u.email}`);
+  const otpauthUrl = `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=${DIGITS}&period=${STEP_SECONDS}`;
   const qrSvg = await QRCode.toString(otpauthUrl, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
   return { secret, otpauthUrl, qrDataUrl: `data:image/svg+xml;base64,${Buffer.from(qrSvg).toString("base64")}` };
 }

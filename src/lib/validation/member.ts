@@ -14,6 +14,8 @@ export const inviteMemberSchema = z.object({
 
 export const updateMemberSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
+  /** Admin correction of a member's sign-in email (not for your own account — use Account security). */
+  email: z.string().trim().pipe(z.email().max(254)).transform((e) => e.toLowerCase()).optional(),
   roleIds: z.array(z.uuid()).min(1, "A member needs at least one role").max(10).optional(),
   status: z.enum(["active", "deactivated"]).optional(),
 });

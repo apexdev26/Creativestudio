@@ -164,8 +164,7 @@ const ACTIONS: Record<ActionType, Exec> = {
   async generate_report(st, raw) {
     const p = ACTION_SCHEMAS.generate_report.parse(raw);
     const db = await getDb();
-    const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, st.workflow.organizationId));
-    const { bytes, filename } = await analyticsPdf(st.ctx, { days: p.days, ...(st.companyId ? { companyId: st.companyId } : {}) }, { organizationName: org?.name ?? "", scopeLabel: st.vars["company.name"] || "All companies" });
+    const { bytes, filename } = await analyticsPdf(st.ctx, { days: p.days, ...(st.companyId ? { companyId: st.companyId } : {}) }, { scopeLabel: st.vars["company.name"] || "All companies" });
     const key = `org/${st.workflow.organizationId}/automation/${st.run.id}/${randomUUID()}.pdf`;
     await storage().put(key, Buffer.from(bytes), "application/pdf");
     const artifacts = [...st.run.artifacts, { key, filename, mimeType: "application/pdf" }];

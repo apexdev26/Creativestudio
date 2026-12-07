@@ -4,12 +4,14 @@ import { LoaderCircle, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, Field, Input } from "@/components/ui/primitives";
 import { api, ApiError } from "@/lib/api-client";
+import { useBranding } from "@/components/branding/branding";
 
 type Setup = { secret: string; otpauthUrl: string; qrDataUrl: string };
 
 /** Recovery codes shown exactly once, with copy / download. */
 export function RecoveryCodes({ codes, onDone, doneLabel = "I've saved them" }: { codes: string[]; onDone: () => void; doneLabel?: string }) {
-  const text = `Apex Ads recovery codes (each works once)\n\n${codes.join("\n")}\n`;
+  const { appName } = useBranding();
+  const text = `${appName} recovery codes (each works once)\n\n${codes.join("\n")}\n`;
   const href = `data:text/plain;charset=utf-8,${encodeURIComponent(text)}`;
   const [copied, setCopied] = React.useState(false);
   return (
@@ -33,7 +35,7 @@ export function RecoveryCodes({ codes, onDone, doneLabel = "I've saved them" }: 
           {copied ? "Copied" : "Copy"}
         </Button>
         <Button asChild variant="outline" size="sm">
-          <a href={href} download="apex-ads-recovery-codes.txt">
+          <a href={href} download="recovery-codes.txt">
             Download .txt
           </a>
         </Button>

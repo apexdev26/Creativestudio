@@ -147,7 +147,7 @@ describe("exports", () => {
 
   it("renders a PDF report, including non-Latin names", async () => {
     await db.update(campaigns).set({ name: "Café ☕ 中文 campaign" }).where(eq(campaigns.metaCampaignId, "c1"));
-    const { bytes, filename } = await analyticsPdf(owner, range, { organizationName: "Apex Agency", scopeLabel: "All companies" });
+    const { bytes, filename } = await analyticsPdf(owner, range, { scopeLabel: "All companies" });
     expect(filename).toMatch(/\.pdf$/);
     expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");
     const doc = await PDFDocument.load(bytes);

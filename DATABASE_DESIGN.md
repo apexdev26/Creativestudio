@@ -326,6 +326,8 @@ Provider catalogue (`openai`, `anthropic`, `gemini`) is code (`providers/registr
 | 0006 | `drizzle/0006_analytics.sql` | P7 | insight_breakdowns |
 | 0007 | `drizzle/0007_automation.sql` | P8 | automation_workflows, automation_runs, automation_recommendations |
 | 0008 | `drizzle/0008_security_hardening.sql` | P9 | secret_vault (+ data move + RLS policy), mfa_recovery_codes, password_reset_tokens, rate_limit_buckets, system_heartbeats; users MFA columns; sessions.mfa_state; drops the old encrypted-secret columns |
+| 0011 | `drizzle/0011_leonardo_provider.sql` | post-P9 | ai_provider_configs.provider_key check allows `leonardo` |
+| 0010 | `drizzle/0010_email_change.sql` | post-P9 | email_change_tokens (user_id, new_email, token_hash, expires_at 24 h, used_at) — pending sign-in email changes |
 | 0009 | `drizzle/0009_maintenance_and_performance.sql` | post-P9 | approval_assignments.reminded_at / escalated_at + index (status, due_at); reporting_snapshots index (organization_id, level, day) |
 
 Commands: `npm run db:generate` (diff schema → new SQL file), `npm run db:migrate` (apply). Never edit an applied migration; add a new one.

@@ -8,6 +8,7 @@ import { aiGenerationJobs } from "@/server/db/schema";
 import { AppError } from "@/server/http/errors";
 import { decryptSecret, encryptSecret } from "@/server/security/crypto";
 import { insertJob } from "@/server/modules/ai/queue";
+import { APP_NAME_TOKEN, DEFAULT_BRANDING } from "@/lib/branding";
 
 /**
  * Optional email channel (in-app notifications are always the primary channel).
@@ -43,7 +44,7 @@ let smtp: Transporter | undefined;
 
 async function deliver(msg: EmailMessage) {
   const e = env();
-  const from = e.EMAIL_FROM ?? "Apex Ads <no-reply@localhost>";
+  const from = e.EMAIL_FROM ?? "no-reply@localhost";
   if (senderOverride) return senderOverride({ ...msg, from });
   switch (e.EMAIL_DRIVER) {
     case "none":
@@ -86,12 +87,12 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 /** Plain, escaped template. `link` must be an absolute https/http URL built by the server. */
 export function renderEmail(opts: { title: string; body?: string | null; link?: string | null; linkLabel?: string; footer?: string }): Omit<EmailMessage, "to"> {
   const link = opts.link && /^https?:\/\//.test(opts.link) ? opts.link : null;
-  const footer = opts.footer ?? "You receive this because email notifications are on for your Apex Ads account. Turn them off under Notifications.";
+  const footer = opts.footer ?? `You receive this because email notifications are on for your ${APP_NAME_TOKEN} account. Turn them off under Notifications.`;
   const text = [opts.title, opts.body ?? "", link ? `${opts.linkLabel ?? "Open"}: ${link}` : "", "", footer].filter((l, i) => l || i > 2).join("\n");
   const html = `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#111;max-width:560px;margin:auto;padding:24px">
 <h2 style="font-size:18px;margin:0 0 12px">${esc(opts.title)}</h2>
 ${opts.body ? `<p style="white-space:pre-line;line-height:1.5">${esc(opts.body)}</p>` : ""}
-${link ? `<p><a href="${esc(link)}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">${esc(opts.linkLabel ?? "Open in Apex Ads")}</a></p>` : ""}
+${link ? `<p><a href="${esc(link)}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">${esc(opts.linkLabel ?? `Open in ${APP_NAME_TOKEN}`)}</a></p>` : ""}
 <p style="color:#666;font-size:12px;margin-top:24px">${esc(footer)}</p></body></html>`;
   return { subject: opts.title.slice(0, 200), text, html };
 }
@@ -101,9 +102,19 @@ export function absoluteLink(path: string | null | undefined) {
   return `${new URL(env().APP_URL).origin}${path}`;
 }
 
-export async function queueEmail(organizationId: string, msg: EmailMessage, db?: DbOrTx) {
+/** Replace the {{appName}} placeholder with the organization's branded app name. */
+async function applyBranding(organizationId: string, msg: EmailMessage, db?: DbOrTx): Promise<EmailMessage> {
+  if (![msg.subject, msg.text, msg.html].some((s) => s.includes(APP_NAME_TOKEN))) return msg;
+  const { getBranding } = await import("@/server/modules/branding/service");
+  const name = (await getBranding(organizationId, db).catch(() => null))?.appName ?? DEFAULT_BRANDING.appName;
+  const plain = (s: string) => s.split(APP_NAME_TOKEN).join(name);
+  return { ...msg, subject: plain(msg.subject), text: plain(msg.text), html: msg.html.split(APP_NAME_TOKEN).join(esc(name)) };
+}
+
+export async function queueEmail(organizationId: string, rawMsg: EmailMessage, db?: DbOrTx) {
   if (!emailEnabled()) return null;
-  if (!z.email().safeParse(msg.to).success) return null;
+  if (!z.email().safeParse(rawMsg.to).success) return null;
+  const msg = await applyBranding(organizationId, rawMsg, db);
   return insertJob({ organizationId, companyId: null, createdBy: null, jobType: "email.send", input: { enc: encryptSecret(JSON.stringify(msg), `email:${organizationId}`) }, maxAttempts: 5 }, db);
 }
 

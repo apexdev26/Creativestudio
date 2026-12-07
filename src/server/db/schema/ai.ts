@@ -3,7 +3,7 @@ import { boolean, check, doublePrecision, index, integer, jsonb, pgTable, text, 
 import { organizations, timestamps, users } from "./core";
 import { companies } from "./companies";
 
-export const AI_PROVIDERS = ["openai", "anthropic", "gemini"] as const;
+export const AI_PROVIDERS = ["openai", "anthropic", "gemini", "leonardo"] as const;
 export type AiProviderKey = (typeof AI_PROVIDERS)[number];
 export const AI_TASKS = ["text", "image", "analysis"] as const;
 export type AiTask = (typeof AI_TASKS)[number];
@@ -39,7 +39,7 @@ export const aiProviderConfigs = pgTable(
   },
   (t) => [
     unique("ai_provider_configs_org_provider_uq").on(t.organizationId, t.providerKey),
-    check("ai_provider_key_chk", sql`${t.providerKey} in ('openai','anthropic','gemini')`),
+    check("ai_provider_key_chk", sql`${t.providerKey} in ('openai','anthropic','gemini','leonardo')`),
   ],
 );
 

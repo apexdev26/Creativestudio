@@ -406,6 +406,36 @@ Decisions taken with the user: RLS on **secrets tables only**, **Docker image** 
 - **Not built:** SSO (OIDC/SAML), passkeys/WebAuthn, breached-password checks, upload malware scanning, detection of orphaned storage objects (soft-deleted media purge was added afterwards), email bounce handling, DB-trigger enforcement of approval rules, KMS envelope encryption.
 - **Last Super Administrator who loses both authenticator and recovery codes** needs an operator to clear MFA in the database (documented in SETUP troubleshooting).
 
+## Branding — Koda Creative Studio by Bright Koda ✅
+
+- [x] Default branding: app name **Koda Creative Studio**, company **Bright Koda**, footer "© <year> Bright Koda. Bright Koda is a brand of Swing Capital LLC.", Bright Koda logo (`public/brand/default-logo.jpg`)
+- [x] Editable by the Super Administrator (permission `settings.manage`) in **Settings → Branding**: app name, company name, copyright text, logo upload (PNG/JPEG/WebP ≤ 2 MB, re-encoded to PNG ≤ 512 px, metadata stripped) and "use default logo"; changes audited; stored in `organizations.settings.branding` (no migration)
+- [x] Applied to: sidebar logo + name + company name (replaces the organization name typed at setup; also on the invitation page, PDF report headers and the authenticator label), sign-in/setup/reset pages (logo, name, footer), browser tab title + icon, app footer on every page, emails (subject/body/button via an app-name placeholder), authenticator-app label, PDF reports (producer + copyright line), recovery-code file
+- [x] Public `/api/branding/logo` serves the custom logo (sign-in page and browser icon need it before login); default served from `/brand/default-logo.jpg`; Dockerfile now ships `public/`
+- [x] Tests: `tests/branding.test.ts` (4) — defaults, Super-Admin-only edits + validation + audit, logo re-encode/reject/restore, branded emails + authenticator label. Fixed during testing: a deadlock when an email was queued inside a transaction (branding lookup now reuses the transaction) and a lost placeholder in the invite email. **164 tests total, all passing**; build passes
+- [x] Browser check (isolated seeded copy): sign-in page, sidebar, tab title, footer, Branding editor; changed the name → sidebar + tab updated → restored defaults; no console errors
+- Note: the provided logo is 240 × 240 px; upload a larger square version (e.g. 512 × 512) in Settings → Branding for sharper display. The app's accent colour is unchanged (indigo).
+
+## More AI providers: Leonardo.Ai ✅ · Midjourney ⛔ · invideo ⛔
+
+Researched December 2026 against each vendor's own site/docs.
+- [x] **Leonardo.Ai** (official REST API) added as an **image** provider: key stored encrypted in the RLS vault; Test connection via `GET /v2/models`; generation `POST /v2/generations` → poll `GET /v1/generations/{id}` (PENDING/COMPLETE/FAILED) → download from Leonardo's CDN only (https `*.leonardo.ai`, so a response can't make the server fetch other URLs); unsafe (NSFW-flagged) outputs dropped; clear errors for invalid key and missing API credits; documented image model slugs offered (Nano Banana 2, GPT Image 2, FLUX.2 Pro, Ideogram 3.0, Lucid Origin/Realism, Phoenix 1.0, Seedream 4.5, MAI Image 2.7, Recraft V4) and others can be added as models; sizes mapped to pairs Leonardo accepts (1024², 848×1264, 1264×848). Migration `drizzle/0011_leonardo_provider.sql` (provider check constraint). Never used for copy/analysis.
+- [ ] ⛔ **Midjourney**: no official public API (only an enterprise interest form). "Midjourney API" services automate consumer accounts against Midjourney's terms → not integrated; Leonardo provides comparable models officially.
+- [ ] ⛔ **invideo**: no server-side API; it offers an MCP connector for personal AI assistants (user signs in with their invideo account). Workflow: create in invideo, upload finished videos to the Media Library.
+- [x] AI Integrations page: Leonardo card (with "API credits are separate from the web plan" note) and a card explaining Midjourney/invideo
+- [x] Tests: `tests/leonardo.test.ts` (3, fake Leonardo API) — **173 tests total, all passing**; build passes; browser-checked the AI Integrations page
+- Limits: Leonardo bills in API credits, not USD, so the provider's monthly USD budget cap can't be enforced unless an image price is set per model (Models table); image editing/redesign of an existing creative still needs OpenAI or Gemini; not yet run against the real Leonardo API (needs your Leonardo API key).
+
+## Account details: name & sign-in email ✅
+
+- [x] **Account security → Profile & sign-in email** for every user (incl. the Super Administrator): edit display name; change sign-in email with the current password (+ authenticator code when two-step verification is on)
+- [x] With email delivery configured: the change waits for a single-use 24-hour link sent to the **new** address (so a typo can't lock anyone out) and the **old** address is warned; pending change shown and cancellable. Without email delivery: applied immediately after re-authentication (UI warns to double-check)
+- [x] Admins (`members.manage`) can correct a member's email on the member page — not their own (must use Account security), not someone with more permissions; the old address is notified; audited
+- [x] Password change already existed (Account security → Password; Forgot password on the sign-in page)
+- [x] Migration `drizzle/0010_email_change.sql` (`email_change_tokens`); `/confirm-email` page (confirm needs a click, so email link scanners can't use up the link)
+- [x] Fixed: email addresses pasted with surrounding spaces are now accepted
+- [x] Tests: `tests/account-email.test.ts` (6) — **170 tests total, all passing**; build passes. Browser check (temporary copy): changed the Super Admin's email → old address rejected, new address signs in
+
 ## Post-roadmap backlog (local, no external accounts) 🟡 (code ✅ · tested; live email delivery of reminders not verified)
 
 ### Approval due dates

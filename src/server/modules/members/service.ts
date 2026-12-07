@@ -1,17 +1,18 @@
 import "server-only";
 import { and, asc, eq, ilike, inArray, isNull, or, type SQL } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
-import { companies, companyMembers, invitations, roles, userRoles, users } from "@/server/db/schema";
+import { companies, companyMembers, emailChangeTokens, invitations, roles, userRoles, users } from "@/server/db/schema";
 import type { AuthContext } from "@/server/auth/context";
 import { authorize, authorizeAnywhere, canAccessCompany, getAccess } from "@/server/modules/rbac/access";
 import { assertCanGrant, loadRoles, otherActiveSuperAdmins } from "@/server/modules/rbac/roles";
 import { recordAudit } from "@/server/modules/audit/service";
 import { notify } from "@/server/modules/notifications/service";
 import { queueEmail, renderEmail } from "@/server/modules/email/service";
+import { APP_NAME_TOKEN } from "@/lib/branding";
 import { revokeUserSessions } from "@/server/modules/auth/service";
 import { generateToken, hashToken } from "@/server/security/tokens";
 import { env } from "@/server/config/env";
-import { badRequest, conflict, forbidden, notFound } from "@/server/http/errors";
+import { AppError, badRequest, conflict, forbidden, notFound } from "@/server/http/errors";
 import {
   assignCompanySchema,
   inviteMemberSchema,
@@ -124,8 +125,8 @@ async function issueInvitation(ctx: AuthContext, userId: string) {
     ? await queueEmail(ctx.organizationId, {
         to: u.email,
         ...renderEmail({
-          title: `${ctx.name} invited you to Apex Ads`,
-          body: `Hi ${u.name}, you've been invited to join your team's Apex Ads workspace. The link expires in ${INVITE_TTL_DAYS} days and works once.`,
+          title: `${ctx.name} invited you to ${APP_NAME_TOKEN}`,
+          body: `Hi ${u.name}, you've been invited to join your team's ${APP_NAME_TOKEN} workspace. The link expires in ${INVITE_TTL_DAYS} days and works once.`,
           link: url,
           linkLabel: "Accept invitation",
           footer: "If you weren't expecting this invitation, you can ignore this email.",
@@ -228,6 +229,13 @@ export async function updateMember(ctx: AuthContext, id: string, input: unknown)
     throw conflict("The organization must keep at least one active Super Administrator");
   }
   if (id === ctx.userId && deactivating) throw badRequest("You cannot deactivate your own account");
+  const emailChanging = data.email !== undefined && data.email !== target.email;
+  if (emailChanging) {
+    // Your own email needs password (+ authenticator) re-authentication: Account security.
+    if (id === ctx.userId) throw badRequest("Change your own sign-in email under Account security.");
+    const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.email, data.email!));
+    if (taken && taken.id !== id) throw new AppError("conflict", "That email address is already used by another account.", { fieldErrors: { email: ["Already in use"] } });
+  }
 
   let nextStatus = target.status;
   if (data.status === "deactivated") nextStatus = "deactivated";
@@ -236,9 +244,10 @@ export async function updateMember(ctx: AuthContext, id: string, input: unknown)
   const updated = await db.transaction(async (tx) => {
     const [u] = await tx
       .update(users)
-      .set({ ...(data.name ? { name: data.name } : {}), status: nextStatus })
+      .set({ ...(data.name ? { name: data.name } : {}), ...(emailChanging ? { email: data.email! } : {}), status: nextStatus })
       .where(eq(users.id, id))
       .returning();
+    if (emailChanging) await tx.delete(emailChangeTokens).where(eq(emailChangeTokens.userId, id));
     if (data.roleIds) {
       await tx.delete(userRoles).where(and(eq(userRoles.userId, id), isNull(userRoles.companyId)));
       await tx.insert(userRoles).values(data.roleIds.map((roleId) => ({ userId: id, roleId })));
@@ -252,6 +261,10 @@ export async function updateMember(ctx: AuthContext, id: string, input: unknown)
     if (nextStatus !== target.status) {
       prev.status = target.status;
       next.status = nextStatus;
+    }
+    if (emailChanging) {
+      prev.email = target.email;
+      next.email = data.email;
     }
     if (data.roleIds) {
       prev.roles = currentDefs.map((r) => r.name);
@@ -271,6 +284,18 @@ export async function updateMember(ctx: AuthContext, id: string, input: unknown)
     return u!;
   });
   if (deactivating) await revokeUserSessions(id);
+  if (emailChanging) {
+    await notify({ organizationId: ctx.organizationId, userId: id, type: "account.email_changed", title: `${ctx.name} changed your sign-in email to ${data.email}`, link: "/account/security" });
+    // Tell the previous address too, so an unexpected change is noticed.
+    await queueEmail(ctx.organizationId, {
+      to: target.email,
+      ...renderEmail({
+        title: `Your ${APP_NAME_TOKEN} sign-in email was changed`,
+        body: `${ctx.name} changed the sign-in email for your account from ${target.email} to ${data.email}. If this is unexpected, contact your administrator.`,
+        footer: "Sent for your account's security.",
+      }),
+    });
+  }
   if (data.roleIds && id !== ctx.userId) {
     await notify({ organizationId: ctx.organizationId, userId: id, type: "member.roles_changed", title: "Your roles were updated", body: `Roles: ${newDefs.map((r) => r.name).join(", ")}`, link: "/team" });
   }

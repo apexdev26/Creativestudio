@@ -117,6 +117,8 @@ ChatGPT Plus, Claude Pro or Gemini app subscriptions do **not** include API acce
 - Anthropic: platform.claude.com → API keys
 - OpenAI: platform.openai.com → API keys
 - Google Gemini: aistudio.google.com → Get API key
+- Leonardo.Ai (images only): in the Leonardo app open **API Access** → buy API credits → **Create New Key** (web-app plans don't include API access). In AI Integrations paste the key, click **Test connection**, pick a default image model (e.g. `nano-banana-2`) and tick **Default provider** if Leonardo should make your ad images. Set an image price per model in the Models table if you want the monthly budget cap to apply (Leonardo bills in API credits).
+- Midjourney and invideo can't be connected: neither offers an official server-side API (see TASK_TRACKER). Upload videos made in invideo to the Media Library instead.
 
 In the app: **AI Integrations → Providers** → paste the key → **Connect** → **Test connection** (lists the models your key can use) → pick a default model per task (text / image / analysis) → optionally set a monthly budget and requests/minute cap → mark one provider as default. Companies can override the provider in their profile ("Preferred AI provider").
 
@@ -201,10 +203,14 @@ Prerequisites: a Meta connection with `ads_management` (+ `pages_manage_ads`), t
 - **Deleted media:** files deleted in the Media Library are kept for `MEDIA_PURGE_DAYS` (default 30, `0` = forever) and then permanently removed from storage — never while a creative version, a newer file version or an ad draft still uses them.
 - **Benchmark:** `npm run bench` (or `npm run bench -- --small`) loads synthetic fake data into a throwaway in-memory database and prints timings of the heaviest queries — run it before/after index changes.
 
+### Branding
+The app ships as **Koda Creative Studio** by **Bright Koda** with the Bright Koda logo and the footer "© <year> Bright Koda. Bright Koda is a brand of Swing Capital LLC.". The Super Administrator can change all of it in **Settings → Branding** (app name, company name, copyright text, logo upload / back to default). Changes apply immediately to the header, sign-in pages, browser tab, footer, emails, PDF reports and new authenticator-app enrolments.
+
 ## 14. Account security (Phase 9)
 
 - **Two-step verification:** user menu → **Account security** → *Turn on* → scan the QR code with an authenticator app (Google/Microsoft Authenticator, 1Password, Authy…) → enter the 6-digit code → save the 10 recovery codes (shown once). Sign-in then asks for a code after the password; a recovery code works once if the phone is lost.
 - **Enforcement:** `MFA_ENFORCEMENT=admins` (default when `NODE_ENV=production`) makes Super Administrators and Administrators set it up at their next sign-in before they can use anything else; `all` = everyone; `off` = optional (default in development). Lost device: another admin opens the member's page → *Reset two-step verification* (signs them out everywhere).
+- **Name & sign-in email:** *Account security* → *Profile & sign-in email*. Changing the email needs your current password (and an authenticator code if two-step verification is on). With email configured, a confirmation link goes to the new address; without it, the change applies immediately. Admins can correct a member's email on the member page.
 - **Passwords:** *Account security* → change password (signs out your other devices). *Forgot your password?* on the sign-in page emails a one-time link (60 minutes) — needs an email driver (§10); without one, ask an admin.
 - **Sessions:** *Account security* lists signed-in devices; sign out one or all others.
 

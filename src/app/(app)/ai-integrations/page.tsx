@@ -102,6 +102,20 @@ async function ProvidersTab({ providers, models, orgId, canManage }: { providers
           <CardDescription>Not available yet. Video APIs differ widely in availability, price and latency; they will be added as separate adapters running as background jobs. Video creative types are shown but disabled in the Creative Studio until then.</CardDescription>
         </CardHeader>
       </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Midjourney and invideo</CardTitle>
+          <CardDescription>Not connectable — neither offers an official API that a server can call (checked December 2026).</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2 text-sm">
+          <p>
+            <span className="font-medium">Midjourney</span> has no public API. Services selling a &quot;Midjourney API&quot; automate consumer accounts, which Midjourney&apos;s terms forbid (risking the account), so they aren&apos;t supported. Leonardo.Ai offers many comparable image models through an official API.
+          </p>
+          <p>
+            <span className="font-medium">invideo</span> offers an MCP connector for personal AI assistants (sign in with your invideo account), not a server-side API. Make videos in invideo, then upload the finished files to the Media Library to use them in creatives and ads.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

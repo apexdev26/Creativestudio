@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AuthForm } from "@/components/auth/auth-form";
 import { getInvitation } from "@/server/modules/auth/service";
+import { getInstallationBranding } from "@/server/modules/branding/service";
 import { Alert, Card, CardContent } from "@/components/ui/primitives";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export default async function AcceptInvitePage({ searchParams }: { searchParams:
   }
   return (
     <AuthForm
-      title={`Join ${invite.orgName}`}
+      title={`Join ${(await getInstallationBranding()).companyName}`}
       description={`You were invited as ${invite.email}. Choose a password to activate your account.`}
       endpoint="/api/auth/accept-invite"
       submitLabel="Activate account"

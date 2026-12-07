@@ -1,17 +1,26 @@
 import { getPageContext } from "@/server/auth/page";
-import { listMySessions } from "@/server/modules/auth/account";
+import { getMyProfile, listMySessions } from "@/server/modules/auth/account";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, PageHeader } from "@/components/ui/primitives";
-import { ChangePasswordForm, SessionsPanel } from "@/components/account/security-panels";
+import { ChangePasswordForm, ProfilePanel, SessionsPanel } from "@/components/account/security-panels";
 
 export const metadata = { title: "Account security" };
 
 export default async function AccountSecurityPage() {
   const { ctx } = await getPageContext();
-  const sessions = await listMySessions(ctx);
+  const [profile, sessions] = await Promise.all([getMyProfile(ctx), listMySessions(ctx)]);
   return (
     <>
-      <PageHeader title="Account security" description={`Password and signed-in devices for ${ctx.email}`} />
+      <PageHeader title="Account security" description="Your name, sign-in email, password and signed-in devices" />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Profile &amp; sign-in email</CardTitle>
+            <CardDescription>Changing your email needs your current password.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ProfilePanel profile={JSON.parse(JSON.stringify(profile))} />
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader>
             <CardTitle>Password</CardTitle>

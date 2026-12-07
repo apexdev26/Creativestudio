@@ -1,4 +1,6 @@
 import "server-only";
+import { getBranding } from "@/server/modules/branding/service";
+import { copyrightLine } from "@/lib/branding";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { AuthContext } from "@/server/auth/context";
 import { authorizeAnywhere } from "@/server/modules/rbac/access";
@@ -131,7 +133,7 @@ const PERF_HEAD = ["Spend", "Impr.", "Clicks", "CTR", "CPC", "Leads", "CPL", "Co
 const PERF_W = [9, 9, 7, 6, 7, 6, 8, 6, 6];
 const PERF_A: ("l" | "r")[] = PERF_HEAD.map(() => "r");
 
-export async function analyticsPdf(ctx: AuthContext, raw: unknown, meta: { organizationName: string; scopeLabel: string }) {
+export async function analyticsPdf(ctx: AuthContext, raw: unknown, meta: { scopeLabel: string }) {
   await authorizeAnywhere(ctx, "data.export");
   const f = analyticsFilterSchema.parse(raw ?? {});
   // Exports only cover companies where the caller holds both analytics.view and data.export.
@@ -145,11 +147,13 @@ export async function analyticsPdf(ctx: AuthContext, raw: unknown, meta: { organ
   ]);
   const doc = await PDFDocument.create();
   doc.setTitle(`Performance report ${overview.range.from} to ${overview.range.to}`);
-  doc.setProducer("Apex Ads Platform");
-  const w = new Writer(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold), `${meta.organizationName} · ${overview.range.from} – ${overview.range.to}`);
+  const brand = await getBranding(ctx.organizationId);
+  doc.setProducer(brand.appName);
+  doc.setCreator(brand.appName);
+  const w = new Writer(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold), `${brand.appName} · ${brand.companyName} · ${overview.range.from} – ${overview.range.to}`);
 
   w.text("Meta advertising performance report", { size: 18, bold: true, gap: 6 });
-  w.text(`${meta.organizationName} · ${meta.scopeLabel}`, { size: 10, color: MUTED });
+  w.text(`${brand.companyName} · ${meta.scopeLabel}`, { size: 10, color: MUTED });
   w.text(`Period: ${overview.range.from} to ${overview.range.to} (${overview.range.days} days) · compared with ${overview.range.prevFrom} to ${overview.range.prevTo}`, { size: 9, color: MUTED });
   w.text(`Generated ${new Date().toISOString().replace("T", " ").slice(0, 16)} UTC · data last synced ${overview.freshness.newest ? new Date(overview.freshness.newest).toISOString().slice(0, 16).replace("T", " ") : "never"} UTC`, { size: 9, color: MUTED, gap: 10 });
 
@@ -199,6 +203,7 @@ export async function analyticsPdf(ctx: AuthContext, raw: unknown, meta: { organ
   w.heading("Notes");
   for (const n of overview.notes) w.text(`• ${n}`, { size: 8, color: MUTED });
   w.text("• Figures come from Meta's Insights API via this platform's sync; Meta Ads Manager remains the source of truth for billing.", { size: 8, color: MUTED });
+  w.text(copyrightLine(brand), { size: 8, color: MUTED });
 
   const bytes = await doc.save();
   return { filename: `apex-performance-${overview.range.from}_to_${overview.range.to}.pdf`, bytes };

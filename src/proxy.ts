@@ -8,7 +8,7 @@ import { NextResponse, type NextRequest } from "next/server";
  *    This is a UX optimisation only — the session is fully validated server-side in the app layout
  *    and in every API route.
  */
-const PUBLIC_PATHS = ["/login", "/signup", "/setup", "/accept-invite", "/forgot-password", "/reset-password"];
+const PUBLIC_PATHS = ["/login", "/signup", "/setup", "/accept-invite", "/forgot-password", "/reset-password", "/confirm-email"];
 const isProd = process.env.NODE_ENV === "production";
 const COOKIE = isProd ? "__Host-apex_session" : "apex_session";
 

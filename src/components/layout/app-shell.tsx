@@ -28,26 +28,31 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api-client";
+import { BrandFooter, BrandLogo, useBranding } from "@/components/branding/branding";
 
 export interface ShellProps {
   nav: NavGroup[];
   user: { name: string; email: string; roles: string[] };
-  orgName: string;
   companies: { id: string; name: string; color: string | null; status: string }[];
   selectedCompanyId: string | null;
   unread: number;
   children: React.ReactNode;
 }
 
-function Sidebar({ nav, orgName, onNavigate }: { nav: NavGroup[]; orgName: string; onNavigate?: () => void }) {
+function Sidebar({ nav, onNavigate }: { nav: NavGroup[]; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const brand = useBranding();
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex h-14 items-center gap-2 px-4">
-        <span className="inline-flex size-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">A</span>
+        <BrandLogo size={30} className="size-[30px]" />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-white">Apex Ads</p>
-          <p className="truncate text-[11px] text-sidebar-muted">{orgName}</p>
+          <p className="truncate text-sm font-semibold text-white" title={brand.appName}>
+            {brand.appName}
+          </p>
+          <p className="truncate text-[11px] text-sidebar-muted" title={brand.companyName}>
+            {brand.companyName}
+          </p>
         </div>
       </div>
       <nav className="flex-1 overflow-y-auto px-2 pb-4" aria-label="Primary">
@@ -218,7 +223,7 @@ function GlobalSearch() {
   );
 }
 
-export function AppShell({ nav, user, orgName, companies, selectedCompanyId, unread, children }: ShellProps) {
+export function AppShell({ nav, user, companies, selectedCompanyId, unread, children }: ShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const router = useRouter();
   const logout = async () => {
@@ -229,7 +234,7 @@ export function AppShell({ nav, user, orgName, companies, selectedCompanyId, unr
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 lg:block">
-        <Sidebar nav={nav} orgName={orgName} />
+        <Sidebar nav={nav} />
       </aside>
       {mobileOpen ? (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
@@ -238,7 +243,7 @@ export function AppShell({ nav, user, orgName, companies, selectedCompanyId, unr
             <button className="absolute right-2 top-3 z-10 rounded p-1 text-sidebar-foreground" onClick={() => setMobileOpen(false)} aria-label="Close navigation">
               <X className="size-5" />
             </button>
-            <Sidebar nav={nav} orgName={orgName} onNavigate={() => setMobileOpen(false)} />
+            <Sidebar nav={nav} onNavigate={() => setMobileOpen(false)} />
           </div>
         </div>
       ) : null}
@@ -284,6 +289,9 @@ export function AppShell({ nav, user, orgName, companies, selectedCompanyId, unr
           </div>
         </header>
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6">{children}</main>
+        <footer className="border-t px-4 py-3">
+          <BrandFooter />
+        </footer>
       </div>
     </div>
   );

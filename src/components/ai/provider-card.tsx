@@ -7,7 +7,7 @@ import { Alert, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle
 import { api, ApiError } from "@/lib/api-client";
 
 export interface ProviderView {
-  providerKey: "openai" | "anthropic" | "gemini";
+  providerKey: "openai" | "anthropic" | "gemini" | "leonardo";
   name: string;
   tasks: ("text" | "image" | "analysis")[];
   keyHint: string;
@@ -123,7 +123,11 @@ export function ProviderCard({ p, models, canManage }: { p: ProviderView; models
           <Field label={p.configured ? `API key (stored ${p.keyHintMasked ?? ""}; leave blank to keep)` : "API key"} htmlFor={`key-${p.providerKey}`}>
             <Input id={`key-${p.providerKey}`} type="password" autoComplete="off" placeholder={p.keyHint} value={apiKey} onChange={(e) => setApiKey(e.target.value)} disabled={!canManage} />
           </Field>
-          <p className="text-[11px] text-muted-foreground">Chat subscriptions (ChatGPT, Claude, Gemini apps) don&apos;t include API access — use a key from the provider&apos;s developer console.</p>
+          <p className="text-[11px] text-muted-foreground">
+            {p.providerKey === "leonardo"
+              ? "Leonardo web-app plans don't include API access: in the Leonardo app open API Access, buy API credits and create a key. Leonardo is used for images only — keep another provider for copy and analysis."
+              : "Chat subscriptions (ChatGPT, Claude, Gemini apps) don't include API access — use a key from the provider's developer console."}
+          </p>
           <div className="grid gap-3 sm:grid-cols-3">
             {p.tasks.map((t) => {
               const opts = models.filter((m) => m.capabilities.includes(t) && m.isEnabled);

@@ -12,12 +12,13 @@ export function MemberEditor({
   roles,
   isSelf,
 }: {
-  member: { id: string; name: string; status: string; roleIds: string[] };
+  member: { id: string; name: string; email: string; status: string; roleIds: string[] };
   roles: { id: string; name: string; description: string | null; grantable: boolean }[];
   isSelf: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = React.useState(member.name);
+  const [email, setEmail] = React.useState(member.email);
   const [roleIds, setRoleIds] = React.useState(member.roleIds);
   const [pending, setPending] = React.useState(false);
   const [msg, setMsg] = React.useState<{ kind: "error" | "success"; text: string } | null>(null);
@@ -60,6 +61,13 @@ export function MemberEditor({
           <Field label="Name" htmlFor="m-name">
             <Input id="m-name" value={name} onChange={(e) => setName(e.target.value)} className="max-w-sm" />
           </Field>
+          <Field
+            label="Sign-in email"
+            htmlFor="m-email"
+            hint={isSelf ? "Change your own email under Account security (needs your password)." : "Fixes the address this member signs in with. Their previous address is notified."}
+          >
+            <Input id="m-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="max-w-sm" disabled={isSelf} autoComplete="off" />
+          </Field>
           <div className="grid gap-2 sm:grid-cols-2">
             {roles.map((r) => (
               <label key={r.id} className={`flex items-start gap-2 rounded-md border p-2 text-sm ${r.grantable ? "hover:bg-accent/50" : "opacity-50"}`}>
@@ -77,7 +85,14 @@ export function MemberEditor({
             ))}
           </div>
           <div className="flex justify-end">
-            <Button onClick={() => call({ name, roleIds }, "Member updated.")} disabled={pending || roleIds.length === 0}>
+            <Button
+              onClick={() => {
+                const emailChanged = !isSelf && email.trim().toLowerCase() !== member.email;
+                if (emailChanged && !confirm(`Change this member's sign-in email to ${email.trim()}? They'll sign in with the new address from now on.`)) return;
+                void call({ name, roleIds, ...(emailChanged ? { email: email.trim() } : {}) }, emailChanged ? "Member updated — sign-in email changed." : "Member updated.");
+              }}
+              disabled={pending || roleIds.length === 0}
+            >
               {pending ? <LoaderCircle className="animate-spin" /> : null} Save
             </Button>
           </div>

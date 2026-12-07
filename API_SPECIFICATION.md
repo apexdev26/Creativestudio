@@ -40,11 +40,24 @@ Base URL: `{APP_URL}/api` · JSON over HTTPS · Status: ✅ implemented & tested
 | POST | `/auth/signup` | public | `{name, email, password}` | `202 {ok}` — creates a **pending** account (no roles, can't sign in) and notifies member managers; same response for existing emails; 5 / hour per IP; `403` when `SELF_SIGNUP=off` | ✅ |
 | GET | `/auth/me` | session | — | `{id,name,email,organizationId,roles[],permissions[],companyPermissions{},accessAll}` | ✅ |
 
+### Branding ✅
+| Method | Path | Access | Body / response |
+|---|---|---|---|
+| GET | `/settings/branding` | signed in | `{appName, companyName, copyrightText, logoUrl, hasCustomLogo}` |
+| PUT | `/settings/branding` | `settings.manage` | `{appName 2–60, companyName 2–80, copyrightText 0–200}` (plain text, no `<` `>`); audited |
+| POST / DELETE | `/settings/branding/logo` | `settings.manage` | multipart `file` (PNG/JPEG/WebP ≤ 2 MB → re-encoded PNG ≤ 512 px) / back to default logo |
+| GET | `/branding/logo` | **public** | custom logo PNG (`nosniff`, sandbox CSP) or 302 to the default `/brand/default-logo.jpg` |
+
 ### Account security (Phase 9) ✅
 
 | Method | Path | Session | Body | Response |
 |---|---|---|---|---|
 | POST | `/me/password` | full | `{currentPassword, newPassword}` | signs out other sessions |
+| GET / PATCH | `/me/profile` | full | — / `{name}` | `{name, email, mfaEnabled, pendingEmail, pendingExpiresAt, emailDelivery}` |
+| POST | `/me/email` | full | `{newEmail, currentPassword, code?}` (code required when MFA is on) | `{status:"verification_sent", pendingEmail}` (email delivery on) or `{status:"changed", email}`; 409 if the address is taken |
+| DELETE | `/me/email` | full | — | cancels a pending change |
+| POST | `/auth/confirm-email` | public | `{token}` | `{email}`; single-use, 24 h; 409 if the address was taken meanwhile |
+| PATCH | `/members/:id` (+ `email`) | `members.manage` | `{email}` | admin correction; not for yourself or members with more permissions; old address notified |
 | GET | `/me/sessions` | full | — | `{sessions:[{id, createdAt, lastSeenAt, ipAddress, userAgent, current}]}` |
 | DELETE | `/me/sessions/:id` | full | — | own sessions only (404 otherwise) |
 | POST | `/me/sessions/revoke-others` | full | — | `{revoked}` |
@@ -145,6 +158,8 @@ Two-step flow: the first call returns `{status:"confirmation_required", confirma
 ---
 
 ## AI integrations (Phase 3) ✅ (tested against mocked providers)
+
+Providers (`providerKey`): `openai` (text, image, analysis), `anthropic` (text, analysis), `gemini` (text, image, analysis), `leonardo` (image only — Leonardo.Ai REST API v2 create + v1 poll). Midjourney and invideo have no official server-side API and are not providers.
 
 Errors: `integration_not_configured` (no provider/model set up), `rate_limited` (provider throttling, or the org's monthly budget / requests-per-minute cap — message says which), `upstream_error` (provider failure; `details.kind = "refusal"` when the model declined), `bad_request` (unsupported task/model). Keys are never returned; providers return `keyHint` (`••••last4`).
 

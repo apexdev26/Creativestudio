@@ -42,7 +42,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         <div className="flex flex-col gap-4">
           {canManage ? (
             <MemberEditor
-              member={{ id: member.id, name: member.name, status: member.status, roleIds: member.roles.map((r) => r.id) }}
+              member={{ id: member.id, name: member.name, email: member.email, status: member.status, roleIds: member.roles.map((r) => r.id) }}
               roles={roles.map((r) => ({ id: r.id, name: r.name, description: r.description, grantable: r.permissions.every((p) => own.has(p)) }))}
               isSelf={member.id === page.ctx.userId}
             />

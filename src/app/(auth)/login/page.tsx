@@ -16,7 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <AuthForm
       title="Sign in"
-      description={reset ? "Your password was changed. Sign in with the new password." : "Use the email and password for your Apex account."}
+      description={reset ? "Your password was changed. Sign in with the new password." : "Use the email and password for your account."}
       endpoint="/api/auth/login"
       submitLabel="Sign in"
       redirectTo={target}

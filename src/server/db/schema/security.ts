@@ -66,6 +66,26 @@ export const passwordResetTokens = pgTable(
   (t) => [index("password_reset_tokens_user_idx").on(t.userId), index("password_reset_tokens_expires_idx").on(t.expiresAt)],
 );
 
+/** Pending sign-in email changes: confirmed by a single-use link sent to the NEW address. */
+export const emailChangeTokens = pgTable(
+  "email_change_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    newEmail: text("new_email").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("email_change_tokens_user_idx").on(t.userId), index("email_change_tokens_expires_idx").on(t.expiresAt)],
+);
+
 /** Shared fixed-window rate-limit counters (used when RATE_LIMIT_STORE=database, i.e. several app instances). */
 export const rateLimitBuckets = pgTable(
   "rate_limit_buckets",

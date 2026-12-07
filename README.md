@@ -1,6 +1,8 @@
-# Apex Ads Platform
+# Koda Creative Studio
 
-Multi-company Meta Ads management & AI creative automation platform.
+By Bright Koda — multi-company Meta Ads management & AI creative automation platform. (Codebase name: apex-ads-platform. Branding is editable by the Super Administrator in Settings → Branding.)
+
+© Bright Koda. Bright Koda is a brand of Swing Capital LLC.
 
 | Doc | Purpose |
 |---|---|

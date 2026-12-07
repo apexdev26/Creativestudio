@@ -3,8 +3,10 @@ import { Check, Lock } from "lucide-react";
 import { getPageContext, guard } from "@/server/auth/page";
 import { listRoles } from "@/server/modules/rbac/roles";
 import { ALL_PERMISSIONS, ORG_LEVEL_PERMISSIONS, PERMISSIONS } from "@/server/modules/rbac/permissions";
-import { Badge, Card, CardDescription, CardHeader, CardTitle, PageHeader, TBody, TD, TH, THead, TR, Table } from "@/components/ui/primitives";
+import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, PageHeader, TBody, TD, TH, THead, TR, Table } from "@/components/ui/primitives";
 import { RoleEditor } from "@/components/settings/role-editor";
+import { BrandingEditor } from "@/components/settings/branding-editor";
+import { getBranding } from "@/server/modules/branding/service";
 
 export const metadata = { title: "Settings" };
 
@@ -12,6 +14,8 @@ export default async function SettingsPage() {
   const page = await getPageContext();
   const roles = await guard(() => listRoles(page.ctx));
   const canManageRoles = page.can("roles.manage");
+  const canManageSettings = page.can("settings.manage");
+  const branding = canManageSettings ? { ...(await getBranding(page.ctx.organizationId)), year: new Date().getUTCFullYear() } : null;
   const perms = ALL_PERMISSIONS.map((key) => ({ key, ...PERMISSIONS[key] }));
   const categories = [...new Set(perms.map((p) => p.category))];
 
@@ -19,9 +23,20 @@ export default async function SettingsPage() {
     <>
       <PageHeader
         title="Settings"
-        description="Roles & permissions for your organization"
+        description={canManageSettings ? "Branding, roles & permissions for your organization" : "Roles & permissions for your organization"}
         actions={canManageRoles ? <RoleEditor permissions={perms} ownPermissions={[...page.access.orgPermissions]} /> : null}
       />
+      {branding ? (
+        <Card className="mb-4" id="branding">
+          <CardHeader>
+            <CardTitle>Branding</CardTitle>
+            <CardDescription>Logo, application name, company name and footer copyright. Only users who can manage organization settings (the Super Administrator by default) can change these.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <BrandingEditor initial={branding} />
+          </CardContent>
+        </Card>
+      ) : null}
       <Card className="mb-4">
         <CardHeader>
           <CardTitle>Roles</CardTitle>

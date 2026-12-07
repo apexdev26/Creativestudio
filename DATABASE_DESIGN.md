@@ -327,6 +327,8 @@ Provider catalogue (`openai`, `anthropic`, `gemini`) is code (`providers/registr
 | 0007 | `drizzle/0007_automation.sql` | P8 | automation_workflows, automation_runs, automation_recommendations |
 | 0008 | `drizzle/0008_security_hardening.sql` | P9 | secret_vault (+ data move + RLS policy), mfa_recovery_codes, password_reset_tokens, rate_limit_buckets, system_heartbeats; users MFA columns; sessions.mfa_state; drops the old encrypted-secret columns |
 | 0009 | `drizzle/0009_maintenance_and_performance.sql` | post-P9 | approval_assignments.reminded_at / escalated_at + index (status, due_at); reporting_snapshots index (organization_id, level, day) |
+| 0010 | `drizzle/0010_self_signup.sql` | post-P9 | users_status_chk allows `pending` (self sign-up awaiting approval) |
+| 0011 | `drizzle/0011_email_change_leonardo.sql` | post-P9 | email_change_tokens (user_id, new_email, token_hash, expires_at 24 h, used_at) — pending sign-in email changes; ai_provider_configs.provider_key check allows `leonardo` |
 
 Commands: `npm run db:generate` (diff schema → new SQL file), `npm run db:migrate` (apply). Never edit an applied migration; add a new one.
 Permission catalogue and system roles are **synced idempotently** on migrate (`scripts/migrate.ts` → `syncPermissions()`), so adding a permission in code doesn't need hand-written SQL.

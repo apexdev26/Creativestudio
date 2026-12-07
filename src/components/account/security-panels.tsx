@@ -31,6 +31,112 @@ function useAction() {
   return { busy, error, fieldErrors, run };
 }
 
+type Profile = { name: string; email: string; pendingEmail: string | null; pendingExpiresAt: string | null; emailDelivery: boolean };
+
+/** Display name + sign-in email (email change needs the current password). */
+export function ProfilePanel({ profile }: { profile: Profile }) {
+  const router = useRouter();
+  const nameAction = useAction();
+  const emailAction = useAction();
+  const [name, setName] = React.useState(profile.name);
+  const [nameSaved, setNameSaved] = React.useState(false);
+  const [editingEmail, setEditingEmail] = React.useState(false);
+  const [emailMsg, setEmailMsg] = React.useState<string | null>(null);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <form
+        className="flex flex-col gap-3"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          setNameSaved(false);
+          void nameAction.run(async () => {
+            await api("/api/me/profile", { method: "PATCH", body: { name } });
+            setNameSaved(true);
+            router.refresh();
+          });
+        }}
+      >
+        {nameAction.error ? <Alert variant="error">{nameAction.error}</Alert> : null}
+        {nameSaved ? <Alert variant="success">Name updated.</Alert> : null}
+        <Field label="Display name" htmlFor="profile-name" error={nameAction.fieldErrors.name}>
+          <Input id="profile-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} autoComplete="name" required />
+        </Field>
+        <Button type="submit" size="sm" disabled={nameAction.busy || !name.trim() || name.trim() === profile.name} className="self-start">
+          {nameAction.busy ? <LoaderCircle className="animate-spin" /> : null}
+          Save name
+        </Button>
+      </form>
+
+      <div className="flex flex-col gap-3 border-t pt-4">
+        <p className="text-sm">
+          <span className="text-muted-foreground">Sign-in email:</span> <span className="font-medium">{profile.email}</span>
+        </p>
+        {emailMsg ? <Alert variant="success">{emailMsg}</Alert> : null}
+        {profile.pendingEmail ? (
+          <Alert variant="info">
+            Waiting for confirmation of <strong>{profile.pendingEmail}</strong> — open the link we emailed to that address (valid until {formatDateTime(profile.pendingExpiresAt)}).{" "}
+            <button
+              type="button"
+              className="underline"
+              onClick={() => void emailAction.run(async () => (await api("/api/me/email", { method: "DELETE" }), setEmailMsg("Pending change cancelled."), router.refresh()))}
+            >
+              Cancel it
+            </button>
+          </Alert>
+        ) : null}
+        {!editingEmail ? (
+          <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setEditingEmail(true)}>
+            Change sign-in email
+          </Button>
+        ) : (
+          <form
+            className="flex flex-col gap-3"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = e.currentTarget;
+              const fd = new FormData(form);
+              setEmailMsg(null);
+              void emailAction.run(async () => {
+                const r = await api<{ status: "changed" | "verification_sent"; email?: string; pendingEmail?: string }>("/api/me/email", {
+                  method: "POST",
+                  body: { newEmail: fd.get("newEmail"), currentPassword: fd.get("currentPassword") },
+                });
+                setEmailMsg(r.status === "changed" ? `Your sign-in email is now ${r.email}. Use it next time you sign in.` : `We sent a confirmation link to ${r.pendingEmail}. The change happens when you open it.`);
+                setEditingEmail(false);
+                form.reset();
+                router.refresh();
+              });
+            }}
+          >
+            {emailAction.error ? <Alert variant="error">{emailAction.error}</Alert> : null}
+            {!profile.emailDelivery ? (
+              <Alert variant="warning">Email isn&apos;t configured on this server, so the new address can&apos;t be verified — it applies immediately. Double-check it for typos.</Alert>
+            ) : null}
+            <Field label="New email" htmlFor="newEmail" error={emailAction.fieldErrors.newEmail}>
+              <Input id="newEmail" name="newEmail" type="email" autoComplete="email" required />
+            </Field>
+            <Field label="Current password" htmlFor="email-current-password" error={emailAction.fieldErrors.currentPassword}>
+              <Input id="email-current-password" name="currentPassword" type="password" autoComplete="current-password" required />
+            </Field>
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={emailAction.busy}>
+                {emailAction.busy ? <LoaderCircle className="animate-spin" /> : null}
+                {profile.emailDelivery ? "Send confirmation link" : "Change email"}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setEditingEmail(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ChangePasswordForm() {
   const a = useAction();
   const [ok, setOk] = React.useState(false);

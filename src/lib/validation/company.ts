@@ -40,7 +40,7 @@ const metaId = (label: string, allowAct = false) =>
     .transform((v) => (v ? v : null))
     .refine((v) => v === null || (allowAct ? /^(act_)?\d{5,25}$/ : /^\d{5,25}$/).test(v), `${label} must be numeric${allowAct ? " (optionally prefixed act_)" : ""}`);
 
-export const AI_PROVIDER_KEYS = ["openai", "anthropic", "gemini"] as const;
+export const AI_PROVIDER_KEYS = ["openai", "anthropic", "gemini", "leonardo"] as const;
 
 export const ADVERTISING_OBJECTIVES = [
   "OUTCOME_AWARENESS",

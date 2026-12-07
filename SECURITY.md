@@ -21,6 +21,7 @@ Status: **✅ implemented & tested** · ⏳ planned / not built. Last reviewed i
 - ✅ P9 **Password change** (current password required; other sessions signed out) and **reset by email** (single-use 60-min link, hashed at rest, no account enumeration, earlier links revoked, all sessions signed out; only when an email driver is configured).
 - ✅ P9 **Session list & remote sign-out** (own sessions only).
 - ✅ **Self sign-up with approval** (Dec 2026): `/signup` creates a `pending` account with no roles; it can't sign in until someone with `members.manage` approves it with ≥1 role (same can't-grant-beyond-own-permissions rule). Identical response for existing emails (no enumeration, existing accounts untouched), password policy enforced, 5 requests/hour per IP, audited (`member.signup_request` / `member.approve` / `member.reject`). `SELF_SIGNUP=off` disables it.
+- ✅ **Sign-in email change**: needs the current password. With email delivery, it only takes effect after a single-use link (hashed at rest, 24 h) sent to the new address is confirmed by a click, and the old address is warned; without email delivery it applies after re-authentication. Admin corrections need `members.manage`, can't target yourself or anyone with more permissions, notify the old address and are audited.
 - ⏳ Optional OIDC/SAML SSO, WebAuthn/passkeys, breached-password checks (not built).
 
 ## 3. Authorization & tenant isolation ✅
@@ -50,6 +51,11 @@ Status: **✅ implemented & tested** · ⏳ planned / not built. Last reviewed i
 - Random object keys (`org/{org}/company/{id}/logo/{uuid}.ext`); local driver has a path-traversal guard.
 - Files served through an authenticated route with company access check, `nosniff`, `Cache-Control: private`.
 - ✅ P4: S3-compatible private storage driver; media-library images re-encoded with sharp (metadata/polyglots stripped). See §7c. ⏳ optional malware scanning (P9).
+
+## 5a. Branding ✅
+- Only `settings.manage` (Super Administrator by default) can change the app name, company name, copyright text or logo; every change is audited.
+- Text fields are plain text (no `<` `>` or control characters) and are always rendered escaped (React, escaped email templates, PDF text).
+- Logos are validated by magic bytes and **re-encoded** (PNG ≤ 512 px, metadata stripped; SVG rejected). The logo is deliberately public (`/api/branding/logo`, needed before sign-in) and served with `nosniff` and a sandbox CSP; nothing else about the organization is exposed there.
 
 ## 6. Secrets management ✅ (infrastructure) / ⏳ (consumers)
 - All secrets come from environment variables validated at startup (`src/server/config/env.ts`); `.env*` git-ignored; `npm run gen:secrets` creates strong values.
@@ -83,6 +89,7 @@ Status: **✅ implemented & tested** · ⏳ planned / not built. Last reviewed i
 
 ## 7b. AI integration security ✅ (P3)
 - **Keys:** AES-256-GCM with AAD = organization + provider (a ciphertext can't be moved to another org/provider); decrypted only in `loadProvider()`; responses expose `••••last4`. Keys travel in headers (`Authorization` / `x-goog-api-key`), never URLs. The Anthropic SDK is always constructed with the org's key, so it never falls back to ambient machine credentials.
+- **Leonardo.Ai:** key in the RLS vault like other providers; generated images are downloaded only from `https://*.leonardo.ai` (a manipulated response can't make the server fetch internal or third-party URLs); NSFW-flagged outputs are discarded; images then go through the normal re-encode pipeline. Unofficial Midjourney "APIs" (account automation against Midjourney's terms) are deliberately not supported.
 - **Spend:** monthly budget and requests-per-minute caps per provider are enforced server-side before each call; every call is recorded (including failures/refusals) so caps can't be bypassed by errors.
 - **Authorization:** configuration needs `integrations.manage`; generation needs `creatives.generate` in the target company; jobs re-check the creator's *current* access at run time.
 - **Prompt injection:** company profile fields and user briefs are wrapped in tags, and system prompts tell the model to treat them as data; outputs are validated against schemas and are advisory only (never auto-applied to ads or budgets).

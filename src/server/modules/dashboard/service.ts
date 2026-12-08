@@ -8,6 +8,7 @@ import { recentActivity } from "@/server/modules/audit/service";
 import { advertisingSummary } from "@/server/modules/meta/queries";
 import { metaConfig } from "@/server/modules/meta/connections";
 import { creativeCounts } from "@/server/modules/approvals/service";
+import { resolveWorkerMode } from "@/server/modules/ai/worker-mode";
 
 /**
  * A metric is either a real value or explicitly unavailable (its data source is not connected/synced yet).
@@ -120,7 +121,7 @@ export async function getOverview(ctx: AuthContext, filter: { companyId?: string
         : enabledAi.some((c) => c.status === "untested")
           ? { status: "untested" as const, note: "Run Test connection in AI Integrations" }
           : { status: "healthy" as const, note: `${enabledAi.length} provider(s)` };
-  const workerMode = process.env.AI_WORKER_MODE || (process.env.DATABASE_URL ? "external" : "inline");
+  const workerMode = resolveWorkerMode();
   const queueStatus =
     workerMode === "off"
       ? { status: "not_configured" as const, note: "Worker disabled (AI_WORKER_MODE=off)" }

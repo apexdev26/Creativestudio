@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { getDb, rlsStatus } from "@/server/db/client";
 import { systemHeartbeats } from "@/server/db/schema";
+import { resolveWorkerMode } from "@/server/modules/ai/worker-mode";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +20,9 @@ export async function GET() {
     await db.execute(sql`select 1`);
     checks.database = "ok";
     checks.rls = (await rlsStatus(db)).enforced ? "ok" : "degraded";
-    const mode = process.env.AI_WORKER_MODE || (process.env.DATABASE_URL ? "external" : "inline");
-    if (mode !== "off") {
+    const mode = resolveWorkerMode();
+    // Serverless mode has no resident worker to heartbeat between requests, so liveness isn't checked.
+    if (mode === "inline" || mode === "external") {
       const [hb] = await db.select().from(systemHeartbeats).where(sql`${systemHeartbeats.name} = 'worker'`);
       checks.worker = hb && Date.now() - hb.lastSeenAt.getTime() < WORKER_STALE_MS ? "ok" : "degraded";
     }

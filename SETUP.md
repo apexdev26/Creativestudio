@@ -34,7 +34,9 @@ This creates `.env.local` from `.env.example` with a fresh `SESSION_SECRET` and 
 | `S3_KEY_PREFIX` | no | — | Optional folder prefix inside the bucket |
 | `S3_SSE` | no | — | `AES256` or `aws:kms` (AWS); leave empty for R2 |
 | `META_APP_ID`, `META_APP_SECRET`, `META_GRAPH_API_VERSION`, `META_OAUTH_REDIRECT_URI` | P2 | — | Meta Marketing API |
-| `AI_WORKER_MODE` | no | inline (PGlite) / external (Postgres) | Where background jobs run |
+| `AI_WORKER_MODE` | no | inline (PGlite) / external (Postgres) / serverless (Vercel) | Where background jobs run |
+| `WORKER_SERVERLESS_CONCURRENCY` | no | 2 | serverless mode: max jobs running at once |
+| `CRON_SECRET` | no (Vercel: yes) | — | Bearer secret for `GET /api/cron/worker` (≥ 32 chars) |
 | `META_AUTO_SYNC_HOURS` | no | `6` | Background Meta re-sync interval; `0` disables |
 | `WORKER_POLL_MS` | no | `3000` | Worker polling interval |
 | `EMAIL_DRIVER` | no | `none` | `none` · `log` (dev: prints emails to the server log) · `smtp` · `resend` |
@@ -131,6 +133,12 @@ Then try it in **AI Integrations → Playground**. Image generation runs as a ba
 npm run worker
 ```
   Set `AI_WORKER_MODE=inline` only if you deliberately want the web process to run jobs; `off` disables processing.
+- On **Vercel** (no long-running processes) the mode defaults to `serverless`: after every successful API write, and on every
+  status poll from pages showing running work (`POST /api/ai/worker/kick`), one queued job is processed in the background of
+  that request (`after()`), with at most `WORKER_SERVERLESS_CONCURRENCY` jobs running at once. Set the project's function
+  max duration to 300 s. `vercel.json` schedules `GET /api/cron/worker` daily (Hobby plans allow one run a day) for
+  maintenance, scheduled Meta syncs and automations; set `CRON_SECRET`. Jobs therefore only advance while someone is using
+  the app — for unattended processing (scheduled automations at their exact time) run `npm run worker` on an always-on host.
 
 ## 9. Creative Studio & Media Library (Phase 4)
 

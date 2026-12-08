@@ -482,3 +482,12 @@ Researched December 2026 against each vendor's own site/docs.
 - [x] Email change is password-only (no authenticator code); MFA UI/code from the offline copy not restored
 - [x] Migrations renumbered: `0010_self_signup` unchanged; `email_change_tokens` table + Leonardo provider constraint combined into `0011_email_change_leonardo` (production needs `npm run db:migrate`)
 - [x] Typecheck, 173 tests and production build pass
+
+## Serverless job processing on Vercel (Dec 2026) ✅ (code ✅ · tested locally; live run on Vercel pending)
+- [x] Root cause: on Vercel the mode resolved to `external`, but no `npm run worker` process exists there — creative requests stayed *Queued* forever (no worker heartbeat ever recorded)
+- [x] New mode `AI_WORKER_MODE=serverless` (default when `VERCEL` is set); resolution centralised in `src/server/modules/ai/worker-mode.ts` (instrumentation, health, dashboard use it)
+- [x] `kickServerlessWorker()` drains one job via `after()` after every successful API write and on `POST /api/ai/worker/kick` (sent by `AutoRefresh` while pages poll running work); concurrency cap `WORKER_SERVERLESS_CONCURRENCY` (default 2); SKIP LOCKED claims unchanged
+- [x] `GET /api/cron/worker` (Bearer `CRON_SECRET`) for maintenance / scheduled syncs + automations; `vercel.json` daily cron (Hobby limit)
+- [x] `/health/ready` no longer reports the worker as degraded in serverless mode
+- [x] Tests: `tests/serverless-worker.test.ts` (mode resolution, one-job drain, concurrency cap, kick safety); typecheck, 178 tests and production build pass
+- Limitation: jobs only advance while someone uses the app (requests/polls); a job cut off by the 300 s function limit returns to the queue after the 15-min stale-lock window. Exact-time scheduled automations need an always-on `npm run worker`.

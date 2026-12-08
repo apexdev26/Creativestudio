@@ -1,6 +1,6 @@
 /**
  * Next.js instrumentation hook (runs once per server process).
- * - Starts the background job worker in-process when AI_WORKER_MODE resolves to "inline"
+ * - Starts the background job worker in-process when the worker mode resolves to "inline"
  *   (default for local development with embedded PGlite, which only one process can open).
  * - Production startup checks (RLS actually enforced for the database role).
  * - Reports unexpected server-rendering / route errors through the scrubbed error reporter.
@@ -9,8 +9,8 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { runStartupChecks } = await import("@/server/observability/startup");
   await runStartupChecks();
-  const mode = process.env.AI_WORKER_MODE || (process.env.DATABASE_URL ? "external" : "inline");
-  if (mode !== "inline") return;
+  const { resolveWorkerMode } = await import("@/server/modules/ai/worker-mode");
+  if (resolveWorkerMode() !== "inline") return;
   const { startWorkerLoop } = await import("@/server/modules/ai/worker");
   startWorkerLoop({ intervalMs: Number(process.env.WORKER_POLL_MS) || 3000 });
 }

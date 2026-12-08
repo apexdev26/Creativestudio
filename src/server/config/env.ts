@@ -63,8 +63,13 @@ const schema = z.object({
   SMTP_URL: z.string().optional().transform((v) => v || undefined),
   RESEND_API_KEY: z.string().optional().transform((v) => v || undefined),
   REDIS_URL: z.string().optional(),
-  /** inline = worker runs inside the web server (dev/PGlite); external = `npm run worker`; off = no worker. */
-  AI_WORKER_MODE: z.enum(["inline", "external", "off"]).optional(),
+  /**
+   * inline = worker runs inside the web server (dev/PGlite); external = `npm run worker`;
+   * serverless = jobs drained after requests/status polls (default on Vercel); off = no worker.
+   */
+  AI_WORKER_MODE: z.enum(["inline", "external", "serverless", "off"]).optional(),
+  /** serverless mode: max jobs running at once across all function invocations (1–20, default 2). */
+  WORKER_SERVERLESS_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(2),
   WORKER_POLL_MS: z.coerce.number().int().min(500).max(60_000).default(3000),
   /** Self sign-up from the login page: "approval" (account waits for an admin) or "off". Default approval. */
   SELF_SIGNUP: z.enum(["approval", "off"]).default("approval"),

@@ -68,7 +68,8 @@ Password policy: ≥12 chars, letters + numbers.
 
 ## Health
 | GET | `/health` | public | — | `{status:"ok",database:"ok"}` or `503` (liveness) | ✅ |
-| GET | `/health/ready` | public | — | `{status: ok|degraded, checks:{database, rls, worker}}`; `503` only when the database is unreachable. `rls` = RLS actually enforced for the DB role; `worker` = heartbeat < 2 min | ✅ P9 |
+| GET | `/health/ready` | public | — | `{status: ok|degraded, checks:{database, rls, worker}}`; `503` only when the database is unreachable. `rls` = RLS actually enforced for the DB role; `worker` = heartbeat < 2 min (inline/external modes only; not checked in serverless mode) | ✅ P9 |
+| GET | `/cron/worker` | `Authorization: Bearer $CRON_SECRET` | — | Housekeeping for serverless hosts (maintenance, scheduled Meta syncs/automations, drains up to 3 jobs) → `{ok, metaSyncs, automations, processed}`; `401` bad secret; `404` when `CRON_SECRET` is unset/short | ✅ |
 
 **Every API response** carries `X-Request-Id` (echoes a valid incoming `X-Request-Id`, else a new UUID); unexpected 500s include `error.requestId` for support and are reported (scrubbed) to the error monitor.
 
@@ -160,6 +161,8 @@ Two-step flow: the first call returns `{status:"confirmation_required", confirma
 ## AI integrations (Phase 3) ✅ (tested against mocked providers)
 
 Providers (`providerKey`): `openai` (text, image, analysis), `anthropic` (text, analysis), `gemini` (text, image, analysis), `leonardo` (image only — Leonardo.Ai REST API v2 create + v1 poll). Midjourney and invideo have no official server-side API and are not providers.
+
+`POST /ai/worker/kick` (any signed-in user) → `{mode}`: sent by pages that poll running work; in serverless mode it drains one queued job in the background of the request (no job data is returned). In every mode, any successful state-changing API call also triggers a serverless drain.
 
 Errors: `integration_not_configured` (no provider/model set up), `rate_limited` (provider throttling, or the org's monthly budget / requests-per-minute cap — message says which), `upstream_error` (provider failure; `details.kind = "refusal"` when the model declined), `bad_request` (unsupported task/model). Keys are never returned; providers return `keyHint` (`••••last4`).
 

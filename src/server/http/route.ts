@@ -8,6 +8,7 @@ import { validateSessionToken } from "@/server/modules/auth/service";
 import { AppError, unauthenticated, validationFailed } from "./errors";
 import { RATE_LIMITS, enforceRateLimit, type RateLimitRule } from "./rate-limit";
 import { newRequestId, reportError } from "@/server/observability";
+import { kickServerlessWorker } from "@/server/modules/ai/serverless-worker";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -94,6 +95,9 @@ function wrap<P, C>(opts: RouteOptions, handler: Handler<P, C>) {
       }
       const params = segment?.params ? await segment.params : ({} as P);
       const result = await handler(req, { ctx, params, ip } as C);
+      // Serverless hosts have no long-running worker: a successful write may have queued jobs, so drain
+      // the queue in the background of this request (no-op in other worker modes).
+      if (!SAFE_METHODS.has(req.method) && !(result instanceof Response && result.status >= 400)) kickServerlessWorker();
       if (result instanceof Response) return result;
       if (result === undefined) return new NextResponse(null, { status: 204 });
       return NextResponse.json(result);

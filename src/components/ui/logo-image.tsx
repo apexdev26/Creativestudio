@@ -1,10 +1,7 @@
 "use client";
 import * as React from "react";
 import { cn } from "@/lib/utils";
-
-export function initialsOf(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join("") || "?";
-}
+import { initialsOf } from "@/lib/initials";
 
 /**
  * Company/brand logo that falls back to the name's initials when the image can't be loaded

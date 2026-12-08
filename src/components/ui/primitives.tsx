@@ -1,7 +1,8 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
-import { LogoImage, initialsOf } from "./logo-image";
+import { initialsOf } from "@/lib/initials";
+import { LogoImage } from "./logo-image";
 
 // ── Card ─────────────────────────────────────────────────────────────────────
 export function Card({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) {

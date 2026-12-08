@@ -84,7 +84,8 @@ export interface CreativeOptions {
   quality: "low" | "medium" | "high";
   useBrandGuidelines: boolean;
   overlayLogo: boolean;
-  textInImage: "none" | "headline";
+  /** none: no text · headline: headline only · poster: designed greeting/announcement poster (headline + supporting line, logo top-center). */
+  textInImage: "none" | "headline" | "poster";
   autoCompliance: boolean;
   submitForApproval: boolean;
   /** Redesign / existing variation sources. */

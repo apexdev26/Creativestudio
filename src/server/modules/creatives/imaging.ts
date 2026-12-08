@@ -35,19 +35,23 @@ export async function normalizeUpload(buf: Buffer, mime: ImageMime) {
 }
 
 /**
- * Crop (attention-based) and resize a generated base image to the exact target size, optionally
- * compositing a logo in the bottom-right corner. Output is high-quality JPEG (Meta-friendly).
+ * Crop and resize a generated base image to the exact target size, optionally compositing a logo:
+ * bottom-right for ads, or larger and top-center for posters (whose layout reserves that space, so the
+ * crop is anchored to the top to keep it). Output is high-quality JPEG (Meta-friendly).
  */
-export async function renderToSize(base: Buffer, width: number, height: number, logo?: Buffer | null) {
-  let img = sharp(base, { limitInputPixels: MAX_INPUT_PIXELS }).resize(width, height, { fit: "cover", position: sharp.strategy.attention, kernel: "lanczos3" });
+export type LogoPosition = "bottom-right" | "top-center";
+
+export async function renderToSize(base: Buffer, width: number, height: number, logo?: Buffer | null, logoPosition: LogoPosition = "bottom-right") {
+  const top = logoPosition === "top-center";
+  let img = sharp(base, { limitInputPixels: MAX_INPUT_PIXELS }).resize(width, height, { fit: "cover", position: top ? "top" : sharp.strategy.attention, kernel: "lanczos3" });
   if (logo) {
     const pad = Math.round(Math.min(width, height) * 0.04);
-    const maxW = Math.round(width * 0.2);
-    const maxH = Math.round(height * 0.12);
+    const maxW = Math.round(width * (top ? 0.36 : 0.2));
+    const maxH = Math.round(height * (top ? 0.13 : 0.12));
     const resized = await sharp(logo, { limitInputPixels: MAX_INPUT_PIXELS }).resize(maxW, maxH, { fit: "inside", withoutEnlargement: false }).png().toBuffer({ resolveWithObject: true });
-    img = sharp(await img.toBuffer()).composite([
-      { input: resized.data, left: Math.max(0, width - resized.info.width - pad), top: Math.max(0, height - resized.info.height - pad) },
-    ]);
+    const left = top ? Math.round((width - resized.info.width) / 2) : width - resized.info.width - pad;
+    const y = top ? pad : height - resized.info.height - pad;
+    img = sharp(await img.toBuffer()).composite([{ input: resized.data, left: Math.max(0, left), top: Math.max(0, y) }]);
   }
   return img.flatten({ background: "#ffffff" }).jpeg({ quality: 90, mozjpeg: true }).toBuffer();
 }

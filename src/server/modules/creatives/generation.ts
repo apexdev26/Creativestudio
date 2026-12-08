@@ -233,7 +233,30 @@ async function runCompanyJob(ctx: AuthContext, job: Job) {
 
 // ── creative.image ───────────────────────────────────────────────────────────
 
-function imagePrompt(o: CreativeOptions, companyName: string, industry: string | null, brandColors: string[], visual: string, headline: string, hasLogo: boolean) {
+/** First sentence of the description or primary text, shortened for on-image use. */
+export function posterSubline(description: string | null | undefined, primaryText: string | null | undefined) {
+  const src = (description?.trim() || primaryText?.trim() || "").replace(/\s+/g, " ");
+  const first = src.split(/(?<=[.!?])\s/)[0] ?? "";
+  return first.length > 120 ? `${first.slice(0, 117).replace(/\s+\S*$/, "")}…` : first;
+}
+
+export function imagePrompt(o: CreativeOptions, companyName: string, industry: string | null, brandColors: string[], visual: string, headline: string, hasLogo: boolean, subline = "") {
+  if (o.textInImage === "poster") {
+    return [
+      `Polished social media greeting / announcement poster for ${companyName}${industry ? ` (${industry})` : ""}, designed like a professional graphic designer's flyer (crisp vector-style typography and decorative graphics, not a stock photo).`,
+      "Layout, top to bottom: clean white or very light background;",
+      hasLogo ? "- top 16% of the canvas: leave a clean, empty band centered at the top (the company logo will be placed there) — nothing else in it;" : "",
+      `- the headline in very large, bold, perfectly spelled typography, centered, using the brand colors: "${headline.slice(0, 80)}";`,
+      subline ? `- below it, this supporting line in a smaller clean sans-serif, centered, spelled exactly: "${subline}";` : "",
+      "- optionally one short decorative greeting (max 4 words) in an elegant script font that matches the occasion;",
+      `- theme artwork filling the lower part and corners: ${visual}`,
+      `Style: ${[...o.styles, o.customStyle].filter(Boolean).join(", ") || "professional"}.`,
+      brandColors.length ? `Color palette: ${brandColors.join(", ")} with white; keep it consistent and premium.` : "",
+      "Balanced margins, strong hierarchy, generous whitespace, everything legible on a phone. No other text: no phone numbers, URLs, prices, dates, fake logos or watermarks. No real brands or celebrities.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
   return [
     `Paid social advertising image for ${companyName}${industry ? ` (${industry})` : ""}.`,
     visual,
@@ -280,8 +303,8 @@ async function runImageJob(ctx: AuthContext, job: Job) {
   const source = await loadSource(ctx, o);
   const colors = ((v.brandSnapshot.colors as string[] | undefined) ?? []).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
   const targets = carousel
-    ? (v.cards ?? []).map((c, i) => ({ role: `card_${i + 1}`, visual: c.imagePrompt, headline: c.headline }))
-    : [{ role: "primary", visual: v.imagePrompt ?? v.headline, headline: v.headline }];
+    ? (v.cards ?? []).map((c, i) => ({ role: `card_${i + 1}`, visual: c.imagePrompt, headline: c.headline, subline: "" }))
+    : [{ role: "primary", visual: v.imagePrompt ?? v.headline, headline: v.headline, subline: o.textInImage === "poster" ? posterSubline(v.description, v.primaryText) : "" }];
   if (!targets.length) throw badRequest("This creative has nothing to render.");
 
   const groups = new Map<BaseSize, CreativeSize[]>();
@@ -296,7 +319,7 @@ async function runImageJob(ctx: AuthContext, job: Job) {
   let costUsd = 0;
   for (const t of targets) {
     for (const [base, group] of groups) {
-      const prompt = imagePrompt(o, company.name, company.industry, colors, t.visual, t.headline, Boolean(logo));
+      const prompt = imagePrompt(o, company.name, company.industry, colors, t.visual, t.headline, Boolean(logo), t.subline);
       const res = await runAi(
         job.organizationId,
         "image",
@@ -316,7 +339,7 @@ async function runImageJob(ctx: AuthContext, job: Job) {
       modelUsed = res.model;
       costUsd += res.costUsd ?? 0;
       const baseBuf = Buffer.from(res.images[0]!.base64, "base64");
-      for (const size of group) rendered.push({ role: t.role, size, buf: await renderToSize(baseBuf, size.width, size.height, logo) });
+      for (const size of group) rendered.push({ role: t.role, size, buf: await renderToSize(baseBuf, size.width, size.height, logo, o.textInImage === "poster" ? "top-center" : "bottom-right") });
     }
   }
 

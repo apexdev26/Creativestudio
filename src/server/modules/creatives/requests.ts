@@ -57,7 +57,7 @@ export const creativeRequestSchema = z
     quality: z.enum(["low", "medium", "high"]).default("medium"),
     useBrandGuidelines: z.boolean().default(true),
     overlayLogo: z.boolean().default(false),
-    textInImage: z.enum(["none", "headline"]).default("none"),
+    textInImage: z.enum(["none", "headline", "poster"]).default("none"),
     autoCompliance: z.boolean().default(false),
     submitForApproval: z.boolean().default(false),
     sourceMediaId: z.uuid().optional(),

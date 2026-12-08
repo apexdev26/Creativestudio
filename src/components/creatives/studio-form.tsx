@@ -84,7 +84,7 @@ export function StudioForm({
   const [quality, setQuality] = React.useState<"low" | "medium" | "high">("medium");
   const [useBrand, setUseBrand] = React.useState(true);
   const [overlayLogo, setOverlayLogo] = React.useState(true);
-  const [textInImage, setTextInImage] = React.useState<"none" | "headline">("none");
+  const [textInImage, setTextInImage] = React.useState<"none" | "headline" | "poster">("none");
   const [autoCompliance, setAutoCompliance] = React.useState(false);
   const [submitForApproval, setSubmitForApproval] = React.useState(false);
   const [textProvider, setTextProvider] = React.useState("");
@@ -463,8 +463,13 @@ export function StudioForm({
                 <label className="flex items-center gap-2">
                   <Checkbox checked={overlayLogo} onChange={(e) => setOverlayLogo(e.target.checked)} /> Place company logo on images
                 </label>
-                <label className="flex items-center gap-2">
-                  <Checkbox checked={textInImage === "headline"} onChange={(e) => setTextInImage(e.target.checked ? "headline" : "none")} /> Render headline inside the image
+                <label className="flex flex-wrap items-center gap-2">
+                  <span>Text in image</span>
+                  <Select aria-label="Text in image" className="h-8 w-auto" value={textInImage} onChange={(e) => setTextInImage(e.target.value as typeof textInImage)}>
+                    <option value="none">No text (photo ad)</option>
+                    <option value="headline">Headline only</option>
+                    <option value="poster">Greeting poster (headline + line, logo on top)</option>
+                  </Select>
                 </label>
               </>
             ) : null}

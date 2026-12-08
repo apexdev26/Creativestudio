@@ -511,3 +511,9 @@ Researched December 2026 against each vendor's own site/docs.
 - [x] The Creative Studio "Quality" option only reached the copy model; images always used the provider default
 - [x] `ImageRequest` / `ImageEditRequest` carry `quality`; OpenAI gpt-image generations and edits send `quality: low|medium|high` (not for dall-e); Gemini/Leonardo ignore it
 - [x] Tests: `tests/creatives.test.ts` asserts the quality on generation and edit calls
+
+## Greeting poster creatives (Dec 2026) ✅ (code ✅ · tested against the fake API; live run pending)
+- [x] New `textInImage: "poster"` option ("Text in image" select in the Creative Studio): the image model designs a flyer-style greeting/announcement poster — headline + one supporting line (from the creative's description / primary text), optional short script greeting, theme artwork — on a light background
+- [x] Logo composited top-center (larger) for posters; crop anchored to the top so the reserved logo band survives; ads keep the bottom-right logo
+- [x] Tests: poster prompt contents, `posterSubline`, logo placement pixels (`tests/creatives.test.ts`)
+- Limitation: on-image text is rendered by the image model — always proofread spelling before approval

@@ -34,6 +34,7 @@ import {
 import { submitForApproval } from "@/server/modules/approvals/service";
 import { deleteMedia, getMediaFile, listMedia, updateMedia, uploadMedia, uploadMediaVersion } from "@/server/modules/media/service";
 import { renderToSize } from "@/server/modules/creatives/imaging";
+import { posterSubline } from "@/server/modules/creatives/generation";
 import { S3Driver } from "@/server/modules/storage";
 import { aiGenerationJobs, aiUsageRecords, creativeVariations, mediaLibrary, notifications } from "@/server/db/schema";
 
@@ -163,6 +164,22 @@ describe("bulk multi-company generation", () => {
     await drain();
     r = await getCreativeRequest(owner, id);
     expect(r.status).toBe("completed");
+  });
+
+  it("builds a greeting poster prompt with the headline and a supporting line", async () => {
+    const { id } = await createCreativeRequest(owner, { ...base, companyIds: [a], variations: 1, sizes: ["1080x1350"], textInImage: "poster" });
+    await drain();
+    const r = await getCreativeRequest(owner, id);
+    expect(r.status).toBe("completed");
+    const v = r.companies[0]!.variations[0]!;
+    const call = ai.calls.find((c) => c.path === "/v1/images/generations")!;
+    const prompt = String(call.body!.prompt);
+    expect(prompt).toContain("greeting / announcement poster");
+    expect(prompt).toContain(`"${v.headline}"`);
+    expect(prompt).toMatch(/supporting line .*spelled exactly: ".+"/);
+    expect(prompt).not.toContain("Do not render any text");
+    expect(posterSubline("Short line. Second sentence.", "ignored")).toBe("Short line.");
+    expect(posterSubline("", "x ".repeat(100)).length).toBeLessThanOrEqual(121);
   });
 
   it("cancels queued work", async () => {
@@ -309,6 +326,23 @@ describe("imaging and S3 driver", () => {
     const out = await renderToSize(await png(1024, 1536), 1080, 1920, await png(300, 100, "#ffffff"));
     const meta = await sharp(out).metadata();
     expect([meta.width, meta.height, meta.format]).toEqual([1080, 1920, "jpeg"]);
+  });
+
+  it("places a poster logo top-center and an ad logo bottom-right", async () => {
+    const pixel = async (buf: Buffer, x: number, y: number) => {
+      const { data, info } = await sharp(buf).raw().toBuffer({ resolveWithObject: true });
+      const i = (y * info.width + x) * info.channels;
+      return [data[i]!, data[i + 1]!, data[i + 2]!];
+    };
+    const white = (p: number[]) => p.every((c) => c > 230);
+    const base = await png(1024, 1024, "#cc3344");
+    const logo = await png(300, 100, "#ffffff");
+    const poster = await renderToSize(base, 1080, 1080, logo, "top-center");
+    expect(white(await pixel(poster, 540, 90))).toBe(true); // logo sits at the top center
+    expect(white(await pixel(poster, 1000, 1000))).toBe(false);
+    const ad = await renderToSize(base, 1080, 1080, logo);
+    expect(white(await pixel(ad, 540, 90))).toBe(false);
+    expect(white(await pixel(ad, 1000, 1010))).toBe(true); // default: bottom-right
   });
 
   it("puts, gets and deletes private objects against an S3-compatible endpoint", async () => {

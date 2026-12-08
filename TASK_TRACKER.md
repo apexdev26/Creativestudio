@@ -498,3 +498,9 @@ Researched December 2026 against each vendor's own site/docs.
 - [x] Tests: Responses routing + fallback (`tests/ai.test.ts`), fake API serves `/v1/responses`; typecheck and full suite pass
 - Limitation: `gpt-5-pro` is slow and expensive for ad copy; a request over the 180 s provider timeout is retried with backoff. Prefer a faster default copy model in AI Integrations.
 
+
+## Broken company logos on Vercel (Dec 2026) 🟡 (UI fallback ✅ · persistent storage pending secret)
+- [x] Root cause: `STORAGE_DRIVER=local` with `/tmp/uploads` on Vercel — uploaded files vanish between function instances, so `/api/companies/:id/logo` returns 404 while `logo_key` is still set
+- [x] `LogoImage` client component: falls back to initials (or hides) when a logo fails to load; used by `Avatar`, Creative Studio company grid, request page and approvals
+- [x] Supabase Storage prepared: private bucket `creativestudio-uploads`; `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE` set on Vercel
+- [ ] Add `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`, switch `STORAGE_DRIVER=s3`, redeploy, re-upload the lost logos (and any other files uploaded while on `/tmp`)

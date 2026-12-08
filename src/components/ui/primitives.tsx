@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
+import { LogoImage, initialsOf } from "./logo-image";
 
 // ── Card ─────────────────────────────────────────────────────────────────────
 export function Card({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) {
@@ -103,10 +104,9 @@ export function TD({ className, ...p }: React.TdHTMLAttributes<HTMLTableCellElem
 
 // ── Misc ─────────────────────────────────────────────────────────────────────
 export function Avatar({ name, src, color, className }: { name: string; src?: string | null; color?: string | null; className?: string }) {
-  const letters = name.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join("") || "?";
+  const letters = initialsOf(name);
   return src ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" className={cn("size-8 shrink-0 rounded-md border bg-card object-contain", className)} />
+    <LogoImage src={src} name={name} color={color} className={cn("size-8 shrink-0 rounded-md border bg-card object-contain", className)} fallbackClassName="border-0 bg-primary/12 object-none" />
   ) : (
     <span
       className={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/12 text-xs font-semibold text-primary", className)}

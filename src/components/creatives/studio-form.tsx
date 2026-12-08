@@ -3,6 +3,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Bookmark, Check, ImageIcon, LoaderCircle, Search, Sparkles, Trash, Wand } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LogoImage } from "@/components/ui/logo-image";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Alert, Badge, Card, CardContent, CardHeader, CardTitle, Checkbox, Field, Input, Label, Select, Textarea } from "@/components/ui/primitives";
 import { api, ApiError } from "@/lib/api-client";
@@ -516,8 +517,7 @@ export function StudioForm({
                     className={cn("flex items-start gap-3 rounded-lg border p-3 text-left transition-colors", on ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-accent/50")}
                   >
                     {c.hasLogo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={`/api/companies/${c.id}/logo`} alt="" className="size-10 shrink-0 rounded-md border bg-card object-contain" />
+                      <LogoImage src={`/api/companies/${c.id}/logo`} name={c.name} className="size-10 shrink-0 rounded-md border bg-card object-contain" fallbackClassName="bg-muted text-foreground" />
                     ) : (
                       <span className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted text-xs font-semibold">{c.name.slice(0, 2).toUpperCase()}</span>
                     )}

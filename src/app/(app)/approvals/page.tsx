@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { CircleCheck, Clock, Inbox } from "lucide-react";
+import { LogoImage } from "@/components/ui/logo-image";
 import { getPageContext } from "@/server/auth/page";
 import { approvalHistory, approvalListQuery, approvalSummary, listApprovals } from "@/server/modules/approvals/service";
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, Input, PageHeader, Select } from "@/components/ui/primitives";
@@ -59,8 +60,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
           <Link key={c.companyId} href={qs({ companyId: c.companyId, tab: tab === "mine" ? "pending" : tab })} className={cn("rounded-xl border bg-card p-4 hover:ring-1 hover:ring-primary", companyId === c.companyId && "ring-1 ring-primary")}>
             <p className="flex items-center gap-2 truncate text-sm font-medium">
               {c.hasLogo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/api/companies/${c.companyId}/logo`} alt="" className="size-5 rounded border object-contain" />
+                <LogoImage src={`/api/companies/${c.companyId}/logo`} name={c.companyName} className="size-5 rounded border object-contain" hideOnError />
               ) : null}
               {c.companyName}
             </p>

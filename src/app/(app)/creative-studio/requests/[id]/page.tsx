@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { LogoImage } from "@/components/ui/logo-image";
 import { getPageContext, guard } from "@/server/auth/page";
 import { getCreativeRequest } from "@/server/modules/creatives/requests";
 import { uuidParam } from "@/server/http/route";
@@ -60,8 +61,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
               <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
                 <div className="flex items-center gap-3">
                   {c.hasLogo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={`/api/companies/${c.companyId}/logo`} alt="" className="size-9 rounded-md border bg-card object-contain" />
+                    <LogoImage src={`/api/companies/${c.companyId}/logo`} name={c.companyName} className="size-9 rounded-md border bg-card object-contain" />
                   ) : null}
                   <div>
                     <CardTitle>{c.companyName}</CardTitle>

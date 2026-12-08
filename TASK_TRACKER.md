@@ -491,3 +491,10 @@ Researched December 2026 against each vendor's own site/docs.
 - [x] `/health/ready` no longer reports the worker as degraded in serverless mode
 - [x] Tests: `tests/serverless-worker.test.ts` (mode resolution, one-job drain, concurrency cap, kick safety); typecheck, 178 tests and production build pass
 - Limitation: jobs only advance while someone uses the app (requests/polls); a job cut off by the 300 s function limit returns to the queue after the 15-min stale-lock window. Exact-time scheduled automations need an always-on `npm run worker`.
+
+## OpenAI Responses API for *-pro models (Dec 2026) ✅ (code ✅ · tested against the fake API; live run pending)
+- [x] Live failure after the worker fix: `Copy generation failed: OpenAI error: This model is only supported in v1/responses` (copy model `gpt-5-pro`)
+- [x] OpenAI adapter: models only served on the Responses API (`gpt-*-pro`, `o*-pro`, deep-research) use `POST /v1/responses` (strict `json_schema` via `text.format`, `store: false`); any other model that chat/completions rejects with that error falls back automatically
+- [x] Tests: Responses routing + fallback (`tests/ai.test.ts`), fake API serves `/v1/responses`; typecheck and full suite pass
+- Limitation: `gpt-5-pro` is slow and expensive for ad copy; a request over the 180 s provider timeout is retried with backoff. Prefer a faster default copy model in AI Integrations.
+

@@ -3,7 +3,8 @@ import { AiProviderError, aiFetch, kindFromStatus, type AiAdapter, type ImageEdi
 
 /**
  * OpenAI adapter over the REST API (no SDK dependency):
- * - text/JSON: POST /v1/chat/completions (JSON via response_format json_schema, strict)
+ * - text/JSON: POST /v1/chat/completions (JSON via response_format json_schema, strict);
+ *              POST /v1/responses for models only served there (e.g. gpt-5-pro), same strict JSON schema
  * - images:    POST /v1/images/generations (base64 output)
  * - models:    GET  /v1/models
  * Model ids are discovered from the account, not hardcoded.
@@ -11,6 +12,8 @@ import { AiProviderError, aiFetch, kindFromStatus, type AiAdapter, type ImageEdi
 const BASE = "https://api.openai.com/v1";
 
 const NON_TEXT = /(embedding|whisper|tts|audio|realtime|transcribe|moderation|search|image|dall-e|davinci|babbage|computer-use|codex)/i;
+/** Models served only on the Responses API (chat/completions rejects them). Others fall back on OpenAI's error. */
+const RESPONSES_ONLY = /(^o\d+-pro|^gpt-[\d.]+-pro|deep-research)/i;
 
 export class OpenAIAdapter implements AiAdapter {
   readonly key = "openai" as const;
@@ -72,12 +75,58 @@ export class OpenAIAdapter implements AiAdapter {
     return { text: choice.message.content ?? "", model: res.model, usage: { inputTokens: res.usage?.prompt_tokens ?? 0, outputTokens: res.usage?.completion_tokens ?? 0 } };
   }
 
+  /**
+   * POST /v1/responses — required by models that are not served on chat/completions (e.g. the *-pro
+   * reasoning models). Same inputs/outputs as `chat`, mapped to the Responses API shapes.
+   */
+  private async responses(req: TextRequest, json?: { name: string; schema: Record<string, unknown> }): Promise<TextResult> {
+    const content = [
+      { type: "input_text", text: req.prompt },
+      ...(req.images ?? []).map((i) => ({ type: "input_image", image_url: `data:${i.mediaType};base64,${i.base64}` })),
+    ];
+    const res = await this.request<{
+      model: string;
+      status?: string;
+      incomplete_details?: { reason?: string } | null;
+      output?: { type: string; content?: { type: string; text?: string; refusal?: string }[] }[];
+      usage?: { input_tokens?: number; output_tokens?: number };
+    }>("POST", "/responses", {
+      model: req.model,
+      ...(req.system ? { instructions: req.system } : {}),
+      input: [{ role: "user", content }],
+      max_output_tokens: req.maxTokens ?? 16000,
+      store: false,
+      ...(json ? { text: { format: { type: "json_schema", name: json.name, schema: json.schema, strict: true } } } : {}),
+    });
+    const parts = (res.output ?? []).filter((o) => o.type === "message").flatMap((o) => o.content ?? []);
+    const refusal = parts.find((p) => p.type === "refusal")?.refusal;
+    if (refusal) throw new AiProviderError("openai", "refusal", "The OpenAI model declined this request.", 200, refusal.slice(0, 300));
+    if (res.status === "incomplete") {
+      if (res.incomplete_details?.reason === "content_filter") throw new AiProviderError("openai", "refusal", "OpenAI content filter blocked the response.");
+      throw new AiProviderError("openai", "bad_request", "The response hit the max token limit before finishing.");
+    }
+    const text = parts.filter((p) => p.type === "output_text").map((p) => p.text ?? "").join("");
+    if (!text) throw new AiProviderError("openai", "server", "OpenAI returned no text output.");
+    return { text, model: res.model, usage: { inputTokens: res.usage?.input_tokens ?? 0, outputTokens: res.usage?.output_tokens ?? 0 } };
+  }
+
+  /** Use chat/completions where it works; Responses-only models go straight there (or after OpenAI says so). */
+  private async complete(req: TextRequest, json?: { name: string; schema: Record<string, unknown> }): Promise<TextResult> {
+    if (RESPONSES_ONLY.test(req.model)) return this.responses(req, json);
+    try {
+      return await this.chat(req, json ? { type: "json_schema", json_schema: { name: json.name, schema: json.schema, strict: true } } : undefined);
+    } catch (e) {
+      if (e instanceof AiProviderError && /only supported in v1\/responses/i.test(e.message)) return this.responses(req, json);
+      throw e;
+    }
+  }
+
   generateText(req: TextRequest) {
-    return this.chat(req);
+    return this.complete(req);
   }
 
   generateJson(req: JsonRequest) {
-    return this.chat(req, { type: "json_schema", json_schema: { name: req.schemaName, schema: req.schema, strict: true } });
+    return this.complete(req, { name: req.schemaName, schema: req.schema });
   }
 
   async generateImage(req: ImageRequest): Promise<ImageResult> {

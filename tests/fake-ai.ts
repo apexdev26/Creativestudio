@@ -99,8 +99,22 @@ export function createFakeAi() {
     }
     if (u.host === "api.openai.com") {
       if (state.openaiStatus !== 200) return json({ error: { message: "Upstream overloaded", type: "server_error" } }, state.openaiStatus);
-      if (u.pathname === "/v1/models") return json({ data: [{ id: "gpt-test-1" }, { id: "gpt-image-test" }, { id: "text-embedding-test" }, { id: "whisper-1" }] });
+      if (u.pathname === "/v1/models") return json({ data: [{ id: "gpt-test-1" }, { id: "gpt-5-pro" }, { id: "gpt-test-pro" }, { id: "gpt-image-test" }, { id: "text-embedding-test" }, { id: "whisper-1" }] });
+      if (u.pathname === "/v1/responses") {
+        const system = String(body?.instructions ?? "");
+        return json({
+          model: body?.model,
+          status: "completed",
+          output: [
+            { type: "reasoning", summary: [] },
+            { type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(pick(system, bodyText ?? "")) }] },
+          ],
+          usage: { input_tokens: 900, output_tokens: 400 },
+        });
+      }
       if (u.pathname === "/v1/chat/completions") {
+        // Like the real API: *-pro reasoning models are only served on /v1/responses.
+        if (/-pro$/.test(String(body?.model ?? ""))) return json({ error: { message: "This model is only supported in v1/responses and not in v1/chat/completions.", type: "invalid_request_error" } }, 404);
         const messages = (body?.messages ?? []) as { role: string; content: unknown }[];
         const system = String(messages.find((m) => m.role === "system")?.content ?? "");
         return json({ model: body?.model, choices: [{ message: { role: "assistant", content: JSON.stringify(pick(system, bodyText ?? "")), refusal: null }, finish_reason: "stop" }], usage: { prompt_tokens: 800, completion_tokens: 300 } });

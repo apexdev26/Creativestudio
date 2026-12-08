@@ -66,8 +66,10 @@ describe("provider configuration", () => {
     const models = await listModels(owner);
     expect(models.map((m) => `${m.providerKey}:${m.modelId}:${m.capabilities.join("+")}`).sort()).toEqual([
       "gemini:gemini-test-pro:text+analysis",
+      "openai:gpt-5-pro:text+analysis",
       "openai:gpt-image-test:image",
       "openai:gpt-test-1:text+analysis",
+      "openai:gpt-test-pro:text+analysis",
     ]);
   });
 
@@ -125,6 +127,24 @@ describe("AI tasks", () => {
     const req = ai.calls.find((c) => c.path === "/v1/chat/completions")!;
     expect(req.body!.response_format).toMatchObject({ type: "json_schema", json_schema: { strict: true, name: "ad_copy" } });
     expect(req.headers.authorization).toBe("Bearer openai-secret-key-1234");
+  });
+
+  it("uses the Responses API for OpenAI models not served on chat/completions (e.g. gpt-5-pro)", async () => {
+    await connect("openai", { isDefault: true, defaultModels: { text: "gpt-5-pro" } });
+    const out = await generateAdCopy(owner, { companyId, brief: "Lead gen for caregivers", variations: 2 });
+    expect(out.variations).toHaveLength(2);
+    expect(ai.calls.some((c) => c.path === "/v1/chat/completions")).toBe(false);
+    const req = ai.calls.find((c) => c.path === "/v1/responses")!;
+    expect(req.body).toMatchObject({ model: "gpt-5-pro", store: false, text: { format: { type: "json_schema", name: "ad_copy", strict: true } } });
+    expect(typeof req.body!.instructions).toBe("string");
+  });
+
+  it("falls back to the Responses API when chat/completions rejects an unknown model", async () => {
+    await connect("openai", { isDefault: true, defaultModels: { text: "gpt-test-pro" } });
+    const out = await generateAdCopy(owner, { companyId, brief: "Lead gen for caregivers", variations: 2 });
+    expect(out.variations).toHaveLength(2);
+    expect(ai.calls.filter((c) => c.path === "/v1/chat/completions")).toHaveLength(1);
+    expect(ai.calls.filter((c) => c.path === "/v1/responses")).toHaveLength(1);
   });
 
   it("analyzes creatives with Gemini and always attaches the advisory disclaimer", async () => {

@@ -160,7 +160,7 @@ Two-step flow: the first call returns `{status:"confirmation_required", confirma
 
 ## AI integrations (Phase 3) ✅ (tested against mocked providers)
 
-Providers (`providerKey`): `openai` (text, image, analysis), `anthropic` (text, analysis), `gemini` (text, image, analysis), `leonardo` (image only — Leonardo.Ai REST API v2 create + v1 poll). Midjourney and invideo have no official server-side API and are not providers.
+Providers (`providerKey`): `openai` (text, image, analysis; text/JSON via chat/completions, or the Responses API for models only served there such as `gpt-5-pro`), `anthropic` (text, analysis), `gemini` (text, image, analysis), `leonardo` (image only — Leonardo.Ai REST API v2 create + v1 poll). Midjourney and invideo have no official server-side API and are not providers.
 
 `POST /ai/worker/kick` (any signed-in user) → `{mode}`: sent by pages that poll running work; in serverless mode it drains one queued job in the background of the request (no job data is returned). In every mode, any successful state-changing API call also triggers a serverless drain.
 

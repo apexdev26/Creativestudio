@@ -27,7 +27,12 @@ export function LogoImage({
   hideOnError?: boolean;
 }) {
   const [failed, setFailed] = React.useState(false);
-  React.useEffect(() => setFailed(false), [src]);
+  const ref = React.useRef<HTMLImageElement>(null);
+  React.useEffect(() => {
+    // A server-rendered <img> can fail before hydration attaches onError: detect that case on mount.
+    const img = ref.current;
+    setFailed(Boolean(img && img.complete && img.naturalWidth === 0));
+  }, [src]);
   if (failed) {
     if (hideOnError) return null;
     return (
@@ -41,5 +46,5 @@ export function LogoImage({
     );
   }
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" className={className} onError={() => setFailed(true)} />;
+  return <img ref={ref} src={src} alt="" className={className} onError={() => setFailed(true)} />;
 }

@@ -178,6 +178,9 @@ describe("bulk multi-company generation", () => {
     expect(prompt).toContain(`"${v.headline}"`);
     expect(prompt).toMatch(/supporting line .*spelled exactly: ".+"/);
     expect(prompt).not.toContain("Do not render any text");
+    // The copy model is told the description is printed on the poster, so it must address the audience.
+    const copyCall = ai.calls.find((c) => c.path === "/v1/chat/completions")!;
+    expect(JSON.stringify(copyCall.body)).toContain("spoken directly to the audience");
     expect(posterSubline("Short line. Second sentence.", "ignored")).toBe("Short line.");
     expect(posterSubline("", "x ".repeat(100)).length).toBeLessThanOrEqual(121);
   });

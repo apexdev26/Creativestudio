@@ -161,6 +161,9 @@ async function runCompanyJob(ctx: AuthContext, job: Job) {
           o.creativeType === "redesign" ? "A source image will be redesigned; write image prompts as redesign instructions that keep the subject but apply this company's branding and the chosen styles." : "",
           `Write exactly ${o.variations} variation${o.variations === 1 ? "" : "s"}.`,
           o.creativeType === "headline_only" ? "Only headlines are needed: set primaryText and description to empty strings." : "",
+          o.textInImage === "poster"
+            ? "These are greeting/announcement posters: the headline and the description are printed on the image. Keep the headline under 7 words. Write description as one warm sentence (max 18 words) spoken directly to the audience (e.g. a thank-you or wish) — never a description of the creative or the design."
+            : "",
           carousel ? `Each variation is a carousel with exactly ${o.cards ?? 3} cards; give every card its own headline, short description and imagePrompt. The variation imagePrompt may summarise the theme.` : "Set cards to an empty array.",
           !info.image ? "No images will be generated; imagePrompt may be an empty string." : "",
           "adaptedPrompt: the brief rewritten specifically for this company (shown to reviewers).",

@@ -137,6 +137,7 @@ export class OpenAIAdapter implements AiAdapter {
       size: req.size,
       n: req.count,
       ...(isDalle ? { response_format: "b64_json" } : {}),
+      ...(!isDalle && req.quality ? { quality: req.quality } : {}),
     });
     const images = res.data.filter((d) => d.b64_json).map((d) => ({ base64: d.b64_json!, mediaType: "image/png" }));
     if (!images.length) throw new AiProviderError("openai", "server", "OpenAI returned no image data.");
@@ -150,6 +151,7 @@ export class OpenAIAdapter implements AiAdapter {
     form.append("prompt", req.prompt);
     form.append("size", req.size);
     form.append("n", "1");
+    if (req.quality && !/^dall-e/i.test(req.model)) form.append("quality", req.quality);
     const ext = req.image.mediaType === "image/png" ? "png" : req.image.mediaType === "image/webp" ? "webp" : "jpg";
     form.append("image", new Blob([new Uint8Array(Buffer.from(req.image.base64, "base64"))], { type: req.image.mediaType }), `source.${ext}`);
     const res = await this.request<{ data: { b64_json?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } }>("POST", "/images/edits", form);

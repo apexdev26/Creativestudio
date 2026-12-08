@@ -305,10 +305,10 @@ async function runImageJob(ctx: AuthContext, job: Job) {
         async (adapter, model) => {
           if (source.image) {
             if (!adapter.editImage) throw badRequest("The selected image provider can't edit existing images. Choose OpenAI or Gemini for redesigns.");
-            return adapter.editImage({ model, prompt, size: base, image: { base64: source.image.buf.toString("base64"), mediaType: source.image.mime } });
+            return adapter.editImage({ model, prompt, size: base, quality: o.quality, image: { base64: source.image.buf.toString("base64"), mediaType: source.image.mime } });
           }
           if (!adapter.generateImage) throw badRequest("The selected provider doesn't support image generation.");
-          return adapter.generateImage({ model, prompt, size: base, count: 1 });
+          return adapter.generateImage({ model, prompt, size: base, count: 1, quality: o.quality });
         },
         (r) => r.images.length,
       );

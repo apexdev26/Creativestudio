@@ -35,6 +35,8 @@ export interface ImageRequest {
   prompt: string;
   size: "1024x1024" | "1024x1536" | "1536x1024";
   count: number;
+  /** Rendering quality where the provider supports it (OpenAI gpt-image: low | medium | high). */
+  quality?: Quality;
 }
 
 /** Generate a new image guided by a source image (redesigns / variations of an existing creative). */
@@ -42,6 +44,7 @@ export interface ImageEditRequest {
   model: string;
   prompt: string;
   size: ImageRequest["size"];
+  quality?: Quality;
   image: { base64: string; mediaType: "image/png" | "image/jpeg" | "image/webp" };
 }
 

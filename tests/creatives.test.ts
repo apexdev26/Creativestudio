@@ -111,7 +111,10 @@ describe("bulk multi-company generation", () => {
       expect([meta.width, meta.height]).toEqual([asset.width, asset.height]);
       expect(f.mimeType).toBe("image/jpeg");
     }
-    expect(ai.calls.filter((c) => c.path === "/v1/images/generations")).toHaveLength(12);
+    const imageCalls = ai.calls.filter((c) => c.path === "/v1/images/generations");
+    expect(imageCalls).toHaveLength(12);
+    // The request's quality setting reaches the image model, not only the copy model.
+    expect(imageCalls.every((c) => c.body!.quality === "medium")).toBe(true);
     const lib = await listMedia(owner, { source: "ai_generated" });
     expect(lib.total).toBe(12);
     const usage = await db.select().from(aiUsageRecords).where(eq(aiUsageRecords.taskType, "creative_image"));
@@ -174,12 +177,12 @@ describe("bulk multi-company generation", () => {
 
   it("redesigns a library image with the image edit endpoint", async () => {
     const src = await uploadMedia(owner, { companyId: a }, file(await png(400, 400), "source.png"));
-    const { id } = await createCreativeRequest(owner, { ...base, companyIds: [a, b], variations: 1, creativeType: "redesign", sourceMediaId: src.id, sizes: ["1080x1080"] });
+    const { id } = await createCreativeRequest(owner, { ...base, companyIds: [a, b], variations: 1, creativeType: "redesign", sourceMediaId: src.id, sizes: ["1080x1080"], quality: "high" });
     await drain();
     expect((await getCreativeRequest(owner, id)).status).toBe("completed");
     const edits = ai.calls.filter((c) => c.path === "/v1/images/edits");
     expect(edits).toHaveLength(2);
-    expect(edits[0]!.body).toMatchObject({ hasImage: true, size: "1024x1024" });
+    expect(edits[0]!.body).toMatchObject({ hasImage: true, size: "1024x1024", quality: "high" });
   });
 });
 

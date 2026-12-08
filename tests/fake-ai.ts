@@ -128,7 +128,7 @@ export function createFakeAi() {
       }
       if (u.pathname === "/v1/images/edits") {
         const form = init.body instanceof FormData ? init.body : null;
-        calls[calls.length - 1]!.body = form ? { model: form.get("model"), prompt: form.get("prompt"), size: form.get("size"), hasImage: form.get("image") instanceof Blob } : null;
+        calls[calls.length - 1]!.body = form ? { model: form.get("model"), prompt: form.get("prompt"), size: form.get("size"), quality: form.get("quality"), hasImage: form.get("image") instanceof Blob } : null;
         return json({ data: [{ b64_json: PNG_B64 }], usage: { input_tokens: 80, output_tokens: 0 } });
       }
     }

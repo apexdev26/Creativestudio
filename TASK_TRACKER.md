@@ -506,3 +506,8 @@ Researched December 2026 against each vendor's own site/docs.
 - [x] `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` set, `STORAGE_DRIVER=s3`, redeployed; put/get/delete against the bucket verified from a Vercel sandbox
 - [x] Fallback also covers images that fail before hydration (checked on mount)
 - [ ] Re-upload the logos lost while on `/tmp` (and any other files uploaded before the switch)
+
+## Image quality follows the request's Quality setting (Dec 2026) ✅ (tested against the fake API)
+- [x] The Creative Studio "Quality" option only reached the copy model; images always used the provider default
+- [x] `ImageRequest` / `ImageEditRequest` carry `quality`; OpenAI gpt-image generations and edits send `quality: low|medium|high` (not for dall-e); Gemini/Leonardo ignore it
+- [x] Tests: `tests/creatives.test.ts` asserts the quality on generation and edit calls

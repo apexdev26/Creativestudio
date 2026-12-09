@@ -292,9 +292,9 @@ export function imagePrompt(o: CreativeOptions, companyName: string, industry: s
     return [
       `Square-format info-style lead ad for ${companyName}${industry ? ` (${industry})` : ""}, designed like a professional social media graphic designer's ad: bright, clean, high-contrast, crisp bold sans-serif typography.`,
       "Layout:",
-      hasLogo ? "- top-left corner (about 40% of the width, 17% of the height): leave a clean empty white area — the company logo is placed there; nothing else in it;" : "",
+      hasLogo ? "- top-left corner (about 42% of the width, 20% of the height): plain, bright white background only — no people, objects, text or logos there (the company logo is added later);" : "",
       `- right column, top: the headline in very large, heavy, navy sans-serif, spelled exactly: "${h.plain.slice(0, 120)}"${h.marked ? `; the words "${h.marked}" sit inside a rounded bright-orange pill with white text` : ""};`,
-      `- left and center: a warm, authentic photo — ${visual} — softly blended into a light, airy home background;`,
+      `- left and center, starting just below the top-left corner and ending at the banner: a large, warm, authentic photo — ${visual} — faces and shoulders fully visible (not cropped, not covered), softly blended into a light, airy home background;`,
       b.plain ? `- across the lower middle: a wide rounded navy banner with white text, spelled exactly: "${b.plain.slice(0, 180)}"${b.marked ? `; the words "${b.marked}" in bold yellow` : ""};` : "",
       `- bottom-left: a rounded orange call-to-action box with a white phone icon and two lines of white text: "Check Your Eligibility"${contact.phone ? ` and, large and bold, "${contact.phone}"` : ""};`,
       contact.email || site ? `- bottom-right, separated by a thin navy divider: ${contact.email ? `an envelope icon with "Email Us" and "${contact.email}"` : ""}${contact.email && site ? "; " : ""}${site ? `a globe icon with "Visit Our Website" and "${site}"` : ""} — navy text;` : "",

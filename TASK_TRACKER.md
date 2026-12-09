@@ -524,5 +524,6 @@ Researched December 2026 against each vendor's own site/docs.
 - [x] Copy model marks highlights with [ ] / { }; markers are stripped from the stored headline/description and carried at the end of the image prompt
 - [x] Logo composited top-left (larger) for info ads
 - [x] Live run: the image model sometimes drew a look-alike logo in the reserved corner → the real logo now sits on an opaque white rounded card covering that corner, and the prompt forbids drawing logos or the company name
+- [x] Client feedback: no visible box behind the logo and the photo must be fully visible → card replaced by a soft white radial glow; prompt keeps the corner plain white and places the photo below it with faces uncropped
 - [x] Tests: prompt contents incl. contact details and extra line, marker parsing, top-left logo pixels
 - Note: questions about personal attributes (e.g. "Are you on Medicaid?") can be rejected by Meta ad review — the compliance check flags them

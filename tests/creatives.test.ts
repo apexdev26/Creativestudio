@@ -375,8 +375,7 @@ describe("imaging and S3 driver", () => {
     expect(white(await pixel(ad, 1000, 1010))).toBe(true); // default: bottom-right
     const info = await renderToSize(base, 1080, 1080, logo, "top-left");
     expect(white(await pixel(info, 120, 80))).toBe(true); // info ads: top-left
-    expect(white(await pixel(info, 8, 8))).toBe(true); // on an opaque white card covering the corner
-    expect(white(await pixel(info, 600, 300))).toBe(false);
+    expect(white(await pixel(info, 600, 300))).toBe(false); // soft glow only around the logo, the photo stays visible
     expect(white(await pixel(info, 1000, 1010))).toBe(false);
   });
 

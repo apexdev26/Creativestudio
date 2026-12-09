@@ -54,13 +54,18 @@ export async function renderToSize(base: Buffer, width: number, height: number, 
     const y = top ? pad : height - resized.info.height - pad;
     const layers: OverlayOptions[] = [];
     if (corner) {
-      // Info ads: an opaque white card covers the reserved corner, hiding anything the image model drew
-      // there (including look-alike logos) so the real logo always reads cleanly.
-      const cardW = Math.min(width, resized.info.width + pad * 2);
-      const cardH = Math.min(height, resized.info.height + pad * 2);
-      const r = Math.round(pad * 0.9);
-      const card = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${cardW}" height="${cardH}"><rect x="0" y="0" width="${cardW}" height="${cardH}" rx="${r}" ry="${r}" fill="#ffffff"/><rect x="0" y="0" width="${r}" height="${cardH}" fill="#ffffff"/><rect x="0" y="0" width="${cardW}" height="${r}" fill="#ffffff"/></svg>`);
-      layers.push({ input: card, left: 0, top: 0 });
+      // Info ads: a soft white glow (no visible edges) behind the logo keeps it legible and hides anything
+      // the image model drew in the reserved corner, while the photo below stays fully visible.
+      const glowW = Math.min(width, Math.round(resized.info.width * 1.45 + pad * 2));
+      const glowH = Math.min(height, Math.round(resized.info.height * 1.6 + pad * 2));
+      const cx = Math.round(Math.max(0, left) + resized.info.width / 2);
+      const cy = Math.round(Math.max(0, y) + resized.info.height / 2);
+      const gx = Math.max(0, cx - Math.round(glowW / 2));
+      const gy = Math.max(0, cy - Math.round(glowH / 2));
+      const glow = Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${glowW}" height="${glowH}"><defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="72%" stop-color="#fff" stop-opacity="0.97"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><ellipse cx="${glowW / 2}" cy="${glowH / 2}" rx="${glowW / 2}" ry="${glowH / 2}" fill="url(#g)"/></svg>`,
+      );
+      layers.push({ input: glow, left: gx, top: gy });
     }
     layers.push({ input: resized.data, left: Math.max(0, left), top: Math.max(0, y) });
     img = sharp(await img.toBuffer()).composite(layers);

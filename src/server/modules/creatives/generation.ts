@@ -302,7 +302,7 @@ export function imagePrompt(o: CreativeOptions, companyName: string, industry: s
       "- a thin orange-and-navy wave stripe along the bottom edge.",
       brandColors.length ? `Color palette: ${brandColors.join(", ")}, white and a touch of yellow for highlights.` : "",
       `Style: ${[...o.styles, o.customStyle].filter(Boolean).join(", ") || "professional"}.`,
-      "Every word must be spelled exactly as given; no other text, no invented phone numbers, emails, URLs, prices or logos. No real brands or celebrities.",
+      "Every word must be spelled exactly as given; no other text, no invented phone numbers, emails, URLs or prices. Do NOT draw any logo, house icon, emblem or company name anywhere — the real logo is added afterwards. No real brands or celebrities.",
     ]
       .filter(Boolean)
       .join("\n");

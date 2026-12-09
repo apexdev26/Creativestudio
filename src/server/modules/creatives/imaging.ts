@@ -1,5 +1,5 @@
 import "server-only";
-import sharp from "sharp";
+import sharp, { type OverlayOptions } from "sharp";
 import type { ImageMime } from "@/server/modules/storage";
 
 /**
@@ -52,7 +52,18 @@ export async function renderToSize(base: Buffer, width: number, height: number, 
     const resized = await sharp(logo, { limitInputPixels: MAX_INPUT_PIXELS }).resize(maxW, maxH, { fit: "inside", withoutEnlargement: false }).png().toBuffer({ resolveWithObject: true });
     const left = corner ? pad : top ? Math.round((width - resized.info.width) / 2) : width - resized.info.width - pad;
     const y = top ? pad : height - resized.info.height - pad;
-    img = sharp(await img.toBuffer()).composite([{ input: resized.data, left: Math.max(0, left), top: Math.max(0, y) }]);
+    const layers: OverlayOptions[] = [];
+    if (corner) {
+      // Info ads: an opaque white card covers the reserved corner, hiding anything the image model drew
+      // there (including look-alike logos) so the real logo always reads cleanly.
+      const cardW = Math.min(width, resized.info.width + pad * 2);
+      const cardH = Math.min(height, resized.info.height + pad * 2);
+      const r = Math.round(pad * 0.9);
+      const card = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${cardW}" height="${cardH}"><rect x="0" y="0" width="${cardW}" height="${cardH}" rx="${r}" ry="${r}" fill="#ffffff"/><rect x="0" y="0" width="${r}" height="${cardH}" fill="#ffffff"/><rect x="0" y="0" width="${cardW}" height="${r}" fill="#ffffff"/></svg>`);
+      layers.push({ input: card, left: 0, top: 0 });
+    }
+    layers.push({ input: resized.data, left: Math.max(0, left), top: Math.max(0, y) });
+    img = sharp(await img.toBuffer()).composite(layers);
   }
   return img.flatten({ background: "#ffffff" }).jpeg({ quality: 90, mozjpeg: true }).toBuffer();
 }

@@ -198,6 +198,7 @@ describe("bulk multi-company generation", () => {
     expect(prompt).toContain('"www.completehomecarepa.com"');
     expect(prompt).toContain('"Harrisburg (717) 745-5529 · Pittsburgh (412) 239-7099"');
     expect(prompt).toContain("Check Your Eligibility");
+    expect(prompt).toContain("Do NOT draw any logo");
     const copyCall = ai.calls.find((c) => c.path === "/v1/chat/completions")!;
     expect(JSON.stringify(copyCall.body)).toContain("info-style lead ads");
   });
@@ -374,6 +375,8 @@ describe("imaging and S3 driver", () => {
     expect(white(await pixel(ad, 1000, 1010))).toBe(true); // default: bottom-right
     const info = await renderToSize(base, 1080, 1080, logo, "top-left");
     expect(white(await pixel(info, 120, 80))).toBe(true); // info ads: top-left
+    expect(white(await pixel(info, 8, 8))).toBe(true); // on an opaque white card covering the corner
+    expect(white(await pixel(info, 600, 300))).toBe(false);
     expect(white(await pixel(info, 1000, 1010))).toBe(false);
   });
 

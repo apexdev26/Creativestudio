@@ -34,7 +34,7 @@ import {
 import { submitForApproval } from "@/server/modules/approvals/service";
 import { deleteMedia, getMediaFile, listMedia, updateMedia, uploadMedia, uploadMediaVersion } from "@/server/modules/media/service";
 import { renderToSize } from "@/server/modules/creatives/imaging";
-import { posterSubline } from "@/server/modules/creatives/generation";
+import { displayUrl, markedText, posterSubline, splitHighlights } from "@/server/modules/creatives/generation";
 import { S3Driver } from "@/server/modules/storage";
 import { aiGenerationJobs, aiUsageRecords, creativeVariations, mediaLibrary, notifications } from "@/server/db/schema";
 
@@ -183,6 +183,32 @@ describe("bulk multi-company generation", () => {
     expect(JSON.stringify(copyCall.body)).toContain("spoken directly to the audience");
     expect(posterSubline("Short line. Second sentence.", "ignored")).toBe("Short line.");
     expect(posterSubline("", "x ".repeat(100)).length).toBeLessThanOrEqual(121);
+  });
+
+  it("builds an info ad prompt with contact details from the profile and an extra line", async () => {
+    const pa = (await createCompany(owner, { name: "Complete Homecare PA", industry: "Home care", website: "https://www.completehomecarepa.com/", primaryContactPhone: "(215) 714-8062", primaryContactEmail: "intake@completehomecarepa.com" })).id;
+    const { id } = await createCreativeRequest(owner, { ...base, companyIds: [pa], variations: 1, sizes: ["1080x1080"], textInImage: "infoad", extraLine: "Harrisburg (717) 745-5529 · Pittsburgh (412) 239-7099" });
+    await drain();
+    const r = await getCreativeRequest(owner, id);
+    expect(r.status).toBe("completed");
+    const prompt = String(ai.calls.find((c) => c.path === "/v1/images/generations")!.body!.prompt);
+    expect(prompt).toContain("info-style lead ad");
+    expect(prompt).toContain('"(215) 714-8062"');
+    expect(prompt).toContain('"intake@completehomecarepa.com"');
+    expect(prompt).toContain('"www.completehomecarepa.com"');
+    expect(prompt).toContain('"Harrisburg (717) 745-5529 · Pittsburgh (412) 239-7099"');
+    expect(prompt).toContain("Check Your Eligibility");
+    const copyCall = ai.calls.find((c) => c.path === "/v1/chat/completions")!;
+    expect(JSON.stringify(copyCall.body)).toContain("info-style lead ads");
+  });
+
+  it("parses highlight markers for info ads", () => {
+    expect(markedText("Want to [switch agencies] today?", "[", "]")).toEqual({ plain: "Want to switch agencies today?", marked: "switch agencies" });
+    expect(markedText("Keep your caregiver, {switch with confidence}.", "{", "}")).toEqual({ plain: "Keep your caregiver, switch with confidence.", marked: "switch with confidence" });
+    expect(markedText("No markers here", "[", "]")).toEqual({ plain: "No markers here", marked: "" });
+    expect(splitHighlights('Caregiver hugging a senior.\n\nHighlights: pill="switch" banner="today"')).toEqual({ visual: "Caregiver hugging a senior.", pill: "switch", banner: "today" });
+    expect(splitHighlights("Just a visual")).toEqual({ visual: "Just a visual", pill: "", banner: "" });
+    expect(displayUrl("https://www.example.com/")).toBe("www.example.com");
   });
 
   it("cancels queued work", async () => {
@@ -346,6 +372,9 @@ describe("imaging and S3 driver", () => {
     const ad = await renderToSize(base, 1080, 1080, logo);
     expect(white(await pixel(ad, 540, 90))).toBe(false);
     expect(white(await pixel(ad, 1000, 1010))).toBe(true); // default: bottom-right
+    const info = await renderToSize(base, 1080, 1080, logo, "top-left");
+    expect(white(await pixel(info, 120, 80))).toBe(true); // info ads: top-left
+    expect(white(await pixel(info, 1000, 1010))).toBe(false);
   });
 
   it("puts, gets and deletes private objects against an S3-compatible endpoint", async () => {

@@ -84,8 +84,13 @@ export interface CreativeOptions {
   quality: "low" | "medium" | "high";
   useBrandGuidelines: boolean;
   overlayLogo: boolean;
-  /** none: no text · headline: headline only · poster: designed greeting/announcement poster (headline + supporting line, logo top-center). */
-  textInImage: "none" | "headline" | "poster";
+  /**
+   * none: no text · headline: headline only · poster: designed greeting/announcement poster (headline + supporting line, logo top-center)
+   * · infoad: info-style lead ad (hook headline, banner message, CTA with phone, email and website from the company profile, logo top-left).
+   */
+  textInImage: "none" | "headline" | "poster" | "infoad";
+  /** infoad only: one extra line printed exactly under the CTA (e.g. office phone numbers). */
+  extraLine?: string;
   autoCompliance: boolean;
   submitForApproval: boolean;
   /** Redesign / existing variation sources. */

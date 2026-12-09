@@ -518,3 +518,10 @@ Researched December 2026 against each vendor's own site/docs.
 - [x] Tests: poster prompt contents, `posterSubline`, logo placement pixels (`tests/creatives.test.ts`)
 - [x] Poster mode tells the copy model the description is printed on the image: one warm sentence (≤ 18 words) addressed to the audience, headline < 7 words (live posters had read like design descriptions)
 - Limitation: on-image text is rendered by the image model — always proofread spelling before approval
+
+## Info ad creatives (Dec 2026) ✅ (code ✅ · tested against the fake API; live run pending)
+- [x] New `textInImage: "infoad"` ("Info ad" in the Text in image select): info-style lead ad matching the client's reference layout — large hook headline with a highlighted orange pill, photo, navy banner message with a yellow highlight, "Check Your Eligibility" CTA with phone, email and website from the company profile, optional `extraLine` (e.g. office numbers), bottom wave stripe
+- [x] Copy model marks highlights with [ ] / { }; markers are stripped from the stored headline/description and carried at the end of the image prompt
+- [x] Logo composited top-left (larger) for info ads
+- [x] Tests: prompt contents incl. contact details and extra line, marker parsing, top-left logo pixels
+- Note: questions about personal attributes (e.g. "Are you on Medicaid?") can be rejected by Meta ad review — the compliance check flags them

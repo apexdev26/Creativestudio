@@ -84,7 +84,8 @@ export function StudioForm({
   const [quality, setQuality] = React.useState<"low" | "medium" | "high">("medium");
   const [useBrand, setUseBrand] = React.useState(true);
   const [overlayLogo, setOverlayLogo] = React.useState(true);
-  const [textInImage, setTextInImage] = React.useState<"none" | "headline" | "poster">("none");
+  const [textInImage, setTextInImage] = React.useState<"none" | "headline" | "poster" | "infoad">("none");
+  const [extraLine, setExtraLine] = React.useState("");
   const [autoCompliance, setAutoCompliance] = React.useState(false);
   const [submitForApproval, setSubmitForApproval] = React.useState(false);
   const [textProvider, setTextProvider] = React.useState("");
@@ -143,6 +144,7 @@ export function StudioForm({
       useBrandGuidelines: useBrand,
       overlayLogo: info.image && overlayLogo,
       textInImage,
+      extraLine: info.image && textInImage === "infoad" && extraLine.trim() ? extraLine.trim() : undefined,
       autoCompliance,
       submitForApproval,
       sourceMediaId: info.source === "media" ? sourceId || undefined : undefined,
@@ -469,8 +471,21 @@ export function StudioForm({
                     <option value="none">No text (photo ad)</option>
                     <option value="headline">Headline only</option>
                     <option value="poster">Greeting poster (headline + line, logo on top)</option>
+                    <option value="infoad">Info ad (hook, banner, phone / email / website, logo top-left)</option>
                   </Select>
                 </label>
+                {textInImage === "infoad" ? (
+                  <div className="flex flex-col gap-1 pl-1">
+                    <Input
+                      aria-label="Extra line on image"
+                      placeholder="Extra line on image (optional), e.g. office phone numbers"
+                      maxLength={200}
+                      value={extraLine}
+                      onChange={(e) => setExtraLine(e.target.value)}
+                    />
+                    <span className="text-xs text-muted-foreground">Phone, email and website come from each company&apos;s profile.</span>
+                  </div>
+                ) : null}
               </>
             ) : null}
             <label className="flex items-center gap-2">

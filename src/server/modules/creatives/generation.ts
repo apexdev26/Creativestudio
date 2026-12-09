@@ -163,7 +163,9 @@ async function runCompanyJob(ctx: AuthContext, job: Job) {
           o.creativeType === "headline_only" ? "Only headlines are needed: set primaryText and description to empty strings." : "",
           o.textInImage === "poster"
             ? "These are greeting/announcement posters: the headline and the description are printed on the image. Keep the headline under 7 words. Write description as one warm sentence (max 18 words) spoken directly to the audience (e.g. a thank-you or wish) — never a description of the creative or the design."
-            : "",
+            : o.textInImage === "infoad"
+              ? "These are info-style lead ads: the headline and the description are printed on the image. headline = the large hook (max 14 words); wrap the 1-4 most important words in [square brackets] — they go in a highlighted pill. description = the banner message (max 24 words) spoken to the audience; wrap its closing 2-5 words in {curly braces} — they are highlighted. If the brief gives exact on-image wording, use it verbatim (fix only spelling). Do not put phone numbers, emails or URLs in headline or description — they are added from the company profile."
+              : "",
           carousel ? `Each variation is a carousel with exactly ${o.cards ?? 3} cards; give every card its own headline, short description and imagePrompt. The variation imagePrompt may summarise the theme.` : "Set cards to an empty array.",
           !info.image ? "No images will be generated; imagePrompt may be an empty string." : "",
           "adaptedPrompt: the brief rewritten specifically for this company (shown to reviewers).",
@@ -201,13 +203,12 @@ async function runCompanyJob(ctx: AuthContext, job: Job) {
           variationNo: i + 1,
           creativeType: o.creativeType,
           title: it.title,
-          headline: it.headline,
+          ...infoAdCopy(o, it),
           primaryText: o.creativeType === "headline_only" ? "" : it.primaryText,
-          description: o.creativeType === "headline_only" ? "" : it.description,
           cta: it.cta,
           destinationUrl: o.destinationUrl ?? company.website ?? null,
           notes: it.rationale || null,
-          imagePrompt: info.image ? it.imagePrompt : null,
+          imagePrompt: info.image ? withHighlights(o, it) : null,
           cards,
           brandSnapshot,
           generationStatus: info.image ? "queued" : "completed",
@@ -243,7 +244,69 @@ export function posterSubline(description: string | null | undefined, primaryTex
   return first.length > 120 ? `${first.slice(0, 117).replace(/\s+\S*$/, "")}…` : first;
 }
 
-export function imagePrompt(o: CreativeOptions, companyName: string, industry: string | null, brandColors: string[], visual: string, headline: string, hasLogo: boolean, subline = "") {
+export type AdContact = { phone?: string | null; email?: string | null; website?: string | null };
+
+/** "https://www.example.com/" → "www.example.com" for on-image display. */
+export function displayUrl(url: string | null | undefined) {
+  return (url ?? "").replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+}
+
+/** Splits "[pill]" / "{highlight}" markers written by the copy model into readable instructions. */
+export function markedText(s: string, open: string, close: string) {
+  const re = new RegExp(`\\${open}([^\\${close}]+)\\${close}`);
+  const m = s.match(re);
+  return { plain: s.replace(new RegExp(`[\\${open}\\${close}]`, "g"), "").replace(/\s+/g, " ").trim(), marked: m?.[1]?.trim() ?? "" };
+}
+
+const HIGHLIGHTS_RE = /\n\nHighlights: pill="([^"]*)" banner="([^"]*)"\s*$/;
+
+/** Info ads: the stored headline/description are clean text; the words to highlight ride along at the end of the image prompt. */
+function infoAdCopy(o: CreativeOptions, it: { headline: string; description: string }) {
+  const description = o.creativeType === "headline_only" ? "" : it.description;
+  if (o.textInImage !== "infoad") return { headline: it.headline, description };
+  return { headline: markedText(it.headline, "[", "]").plain, description: markedText(description, "{", "}").plain };
+}
+
+function withHighlights(o: CreativeOptions, it: { headline: string; description: string; imagePrompt: string }) {
+  if (o.textInImage !== "infoad") return it.imagePrompt;
+  const pill = markedText(it.headline, "[", "]").marked.replace(/"/g, "");
+  const banner = markedText(it.description, "{", "}").marked.replace(/"/g, "");
+  return `${it.imagePrompt}\n\nHighlights: pill="${pill}" banner="${banner}"`;
+}
+
+/** Separates the visual description from the stored info-ad highlights. */
+export function splitHighlights(visual: string) {
+  const m = visual.match(HIGHLIGHTS_RE);
+  return { visual: m ? visual.slice(0, m.index).trim() : visual, pill: m?.[1] ?? "", banner: m?.[2] ?? "" };
+}
+
+export function imagePrompt(o: CreativeOptions, companyName: string, industry: string | null, brandColors: string[], visual: string, headline: string, hasLogo: boolean, subline = "", contact: AdContact = {}) {
+  if (o.textInImage === "infoad") {
+    const hl = splitHighlights(visual);
+    visual = hl.visual;
+    const h = markedText(headline, "[", "]");
+    const b = markedText(subline, "{", "}");
+    if (!h.marked && hl.pill && h.plain.includes(hl.pill)) h.marked = hl.pill;
+    if (!b.marked && hl.banner && b.plain.includes(hl.banner)) b.marked = hl.banner;
+    const site = displayUrl(contact.website);
+    return [
+      `Square-format info-style lead ad for ${companyName}${industry ? ` (${industry})` : ""}, designed like a professional social media graphic designer's ad: bright, clean, high-contrast, crisp bold sans-serif typography.`,
+      "Layout:",
+      hasLogo ? "- top-left corner (about 40% of the width, 17% of the height): leave a clean empty white area — the company logo is placed there; nothing else in it;" : "",
+      `- right column, top: the headline in very large, heavy, navy sans-serif, spelled exactly: "${h.plain.slice(0, 120)}"${h.marked ? `; the words "${h.marked}" sit inside a rounded bright-orange pill with white text` : ""};`,
+      `- left and center: a warm, authentic photo — ${visual} — softly blended into a light, airy home background;`,
+      b.plain ? `- across the lower middle: a wide rounded navy banner with white text, spelled exactly: "${b.plain.slice(0, 180)}"${b.marked ? `; the words "${b.marked}" in bold yellow` : ""};` : "",
+      `- bottom-left: a rounded orange call-to-action box with a white phone icon and two lines of white text: "Check Your Eligibility"${contact.phone ? ` and, large and bold, "${contact.phone}"` : ""};`,
+      contact.email || site ? `- bottom-right, separated by a thin navy divider: ${contact.email ? `an envelope icon with "Email Us" and "${contact.email}"` : ""}${contact.email && site ? "; " : ""}${site ? `a globe icon with "Visit Our Website" and "${site}"` : ""} — navy text;` : "",
+      o.extraLine ? `- a slim line of smaller navy text just above the bottom edge, spelled exactly: "${o.extraLine}";` : "",
+      "- a thin orange-and-navy wave stripe along the bottom edge.",
+      brandColors.length ? `Color palette: ${brandColors.join(", ")}, white and a touch of yellow for highlights.` : "",
+      `Style: ${[...o.styles, o.customStyle].filter(Boolean).join(", ") || "professional"}.`,
+      "Every word must be spelled exactly as given; no other text, no invented phone numbers, emails, URLs, prices or logos. No real brands or celebrities.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
   if (o.textInImage === "poster") {
     return [
       `Polished social media greeting / announcement poster for ${companyName}${industry ? ` (${industry})` : ""}, designed like a professional graphic designer's flyer (crisp vector-style typography and decorative graphics, not a stock photo).`,
@@ -307,7 +370,7 @@ async function runImageJob(ctx: AuthContext, job: Job) {
   const colors = ((v.brandSnapshot.colors as string[] | undefined) ?? []).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
   const targets = carousel
     ? (v.cards ?? []).map((c, i) => ({ role: `card_${i + 1}`, visual: c.imagePrompt, headline: c.headline, subline: "" }))
-    : [{ role: "primary", visual: v.imagePrompt ?? v.headline, headline: v.headline, subline: o.textInImage === "poster" ? posterSubline(v.description, v.primaryText) : "" }];
+    : [{ role: "primary", visual: v.imagePrompt ?? v.headline, headline: v.headline, subline: o.textInImage === "poster" ? posterSubline(v.description, v.primaryText) : o.textInImage === "infoad" ? (v.description || "").trim() : "" }];
   if (!targets.length) throw badRequest("This creative has nothing to render.");
 
   const groups = new Map<BaseSize, CreativeSize[]>();
@@ -322,7 +385,11 @@ async function runImageJob(ctx: AuthContext, job: Job) {
   let costUsd = 0;
   for (const t of targets) {
     for (const [base, group] of groups) {
-      const prompt = imagePrompt(o, company.name, company.industry, colors, t.visual, t.headline, Boolean(logo), t.subline);
+      const prompt = imagePrompt(o, company.name, company.industry, colors, t.visual, t.headline, Boolean(logo), t.subline, {
+        phone: company.primaryContactPhone,
+        email: company.primaryContactEmail,
+        website: company.website,
+      });
       const res = await runAi(
         job.organizationId,
         "image",
@@ -342,7 +409,7 @@ async function runImageJob(ctx: AuthContext, job: Job) {
       modelUsed = res.model;
       costUsd += res.costUsd ?? 0;
       const baseBuf = Buffer.from(res.images[0]!.base64, "base64");
-      for (const size of group) rendered.push({ role: t.role, size, buf: await renderToSize(baseBuf, size.width, size.height, logo, o.textInImage === "poster" ? "top-center" : "bottom-right") });
+      for (const size of group) rendered.push({ role: t.role, size, buf: await renderToSize(baseBuf, size.width, size.height, logo, o.textInImage === "poster" ? "top-center" : o.textInImage === "infoad" ? "top-left" : "bottom-right") });
     }
   }
 

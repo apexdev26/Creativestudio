@@ -39,17 +39,18 @@ export async function normalizeUpload(buf: Buffer, mime: ImageMime) {
  * bottom-right for ads, or larger and top-center for posters (whose layout reserves that space, so the
  * crop is anchored to the top to keep it). Output is high-quality JPEG (Meta-friendly).
  */
-export type LogoPosition = "bottom-right" | "top-center";
+export type LogoPosition = "bottom-right" | "top-center" | "top-left";
 
 export async function renderToSize(base: Buffer, width: number, height: number, logo?: Buffer | null, logoPosition: LogoPosition = "bottom-right") {
-  const top = logoPosition === "top-center";
+  const top = logoPosition !== "bottom-right";
+  const corner = logoPosition === "top-left";
   let img = sharp(base, { limitInputPixels: MAX_INPUT_PIXELS }).resize(width, height, { fit: "cover", position: top ? "top" : sharp.strategy.attention, kernel: "lanczos3" });
   if (logo) {
     const pad = Math.round(Math.min(width, height) * 0.04);
-    const maxW = Math.round(width * (top ? 0.36 : 0.2));
-    const maxH = Math.round(height * (top ? 0.13 : 0.12));
+    const maxW = Math.round(width * (corner ? 0.4 : top ? 0.36 : 0.2));
+    const maxH = Math.round(height * (corner ? 0.17 : top ? 0.13 : 0.12));
     const resized = await sharp(logo, { limitInputPixels: MAX_INPUT_PIXELS }).resize(maxW, maxH, { fit: "inside", withoutEnlargement: false }).png().toBuffer({ resolveWithObject: true });
-    const left = top ? Math.round((width - resized.info.width) / 2) : width - resized.info.width - pad;
+    const left = corner ? pad : top ? Math.round((width - resized.info.width) / 2) : width - resized.info.width - pad;
     const y = top ? pad : height - resized.info.height - pad;
     img = sharp(await img.toBuffer()).composite([{ input: resized.data, left: Math.max(0, left), top: Math.max(0, y) }]);
   }

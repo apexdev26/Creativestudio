@@ -25,7 +25,7 @@ import { runAi } from "@/server/modules/ai/runtime";
 import { analyzeCreativeContent, companyContext, obj, parseJson, str } from "@/server/modules/ai/tasks";
 import { insertJob } from "@/server/modules/ai/queue";
 import { getMediaFile, storeMedia } from "@/server/modules/media/service";
-import { baseSizeFor, renderToSize, type BaseSize } from "./imaging";
+import { baseSizeFor, renderToSize, type BaseSize, type LogoPosition } from "./imaging";
 import { afterContentChange, contentOf, createVersion, maybeFinishRequest, statusAfterChange, versionAssets, type AssetInput, type Variation } from "./shared";
 import { autoSubmit } from "@/server/modules/approvals/service";
 import { emitAutomationEvent } from "@/server/modules/automation/events";
@@ -280,29 +280,123 @@ export function splitHighlights(visual: string) {
   return { visual: m ? visual.slice(0, m.index).trim() : visual, pill: m?.[1] ?? "", banner: m?.[2] ?? "" };
 }
 
-export function imagePrompt(o: CreativeOptions, companyName: string, industry: string | null, brandColors: string[], visual: string, headline: string, hasLogo: boolean, subline = "", contact: AdContact = {}) {
+type InfoAdText = { headline: string; pill: string; banner: string; bannerMark: string; cta: string; contacts: string; photo: string; hasLogo: boolean };
+type InfoAdLayout = { key: string; name: string; logo: LogoPosition; look: string; lines: (t: InfoAdText) => string[] };
+
+const pillText = (t: InfoAdText, how: string) => (t.pill ? `; the words "${t.pill}" ${how}` : "");
+const bannerText = (t: InfoAdText, box: string, how: string) => (t.banner ? `${box}, spelled exactly: "${t.banner}"${t.bannerMark ? `; the words "${t.bannerMark}" ${how}` : ""};` : "");
+const keepLogoClear = (t: InfoAdText, where: string) => (t.hasLogo ? `- ${where}: plain bright white background ONLY — no heads, hair, people, objects, text or logos there (the company logo is added later);` : "");
+
+/**
+ * Distinct info-ad layouts. Each variation (and each regeneration) uses a different one, so a request
+ * produces visibly different designs instead of the same template every time.
+ */
+export const INFOAD_LAYOUTS: InfoAdLayout[] = [
+  {
+    key: "classic",
+    name: "Classic split",
+    logo: "top-left",
+    look: "Bright, clean, high-contrast, heavy rounded sans-serif typography.",
+    lines: (t) => [
+      keepLogoClear(t, "top-left block (left 45% of the width, top 24% of the height)"),
+      `- right column, top: the headline in very large, heavy, navy sans-serif, spelled exactly: ${t.headline}${pillText(t, "sit inside a rounded bright-orange pill with white text")};`,
+      `- left and center, from 26% to 70% of the height: a large, warm, authentic photo — ${t.photo} — heads below 26% of the height, softly blended into a light, airy home background;`,
+      `- ${bannerText(t, "across the lower middle: a wide rounded navy banner with white text", "in bold yellow")}`,
+      `- bottom-left: a rounded orange call-to-action box with a white phone icon and two lines of white text: ${t.cta};`,
+      t.contacts ? `- bottom-right, separated by a thin navy divider: ${t.contacts} — navy text;` : "",
+      "- a thin orange-and-navy wave stripe along the bottom edge.",
+    ],
+  },
+  {
+    key: "centered",
+    name: "Centered magazine",
+    logo: "top-center",
+    look: "Elegant and symmetrical, bold geometric sans-serif headline, subtle light-blue dot pattern in the corners.",
+    lines: (t) => [
+      keepLogoClear(t, "top band centered (middle 50% of the width, top 18% of the height)"),
+      `- below it, centered across the full width: the headline in large bold navy letters, spelled exactly: ${t.headline}${pillText(t, "sit inside a wide rounded orange tag with white letters, centered")};`,
+      `- middle (about 42% to 70% of the height): a wide panoramic photo with large rounded corners and a soft shadow — ${t.photo};`,
+      `- ${bannerText(t, "just below the photo: an orange ribbon-shaped banner with white text", "set in bold navy inside a small white rounded tag")}`,
+      `- bottom row: a rounded navy call-to-action box on the left with a white phone icon and white text: ${t.cta}${t.contacts ? `; on the right ${t.contacts} — navy text` : ""};`,
+      "- thin orange line accents framing the bottom row.",
+    ],
+  },
+  {
+    key: "photo-right",
+    name: "Photo right",
+    logo: "top-left",
+    look: "Modern editorial look, condensed extra-bold sans-serif headline, diagonal orange stripes in the top-right corner.",
+    lines: (t) => [
+      keepLogoClear(t, "top-left block (left 50% of the width, top 22% of the height)"),
+      `- left column (left 52%, from 24% to 60% of the height): the headline stacked in big navy condensed letters, spelled exactly: ${t.headline}${pillText(t, "sit inside an orange pill with white text")};`,
+      `- right column (right 46%, from 8% to 70% of the height): a tall photo inside a rounded rectangle with a thick orange border — ${t.photo} — heads well inside the frame;`,
+      `- ${bannerText(t, "full width at about 72% of the height: a navy band with white text", "in bold yellow")}`,
+      `- bottom: an orange call-to-action box with a white phone icon and white text: ${t.cta}${t.contacts ? `; next to it ${t.contacts} — navy text` : ""};`,
+    ],
+  },
+  {
+    key: "circle",
+    name: "Circle portrait",
+    logo: "top-left",
+    look: "Friendly and warm, soft rounded shapes, light-blue organic blob shapes in the background, rounded bold sans-serif type.",
+    lines: (t) => [
+      keepLogoClear(t, "top-left block (left 45% of the width, top 22% of the height)"),
+      `- top right: the headline in large navy rounded bold letters, spelled exactly: ${t.headline}${pillText(t, "sit inside a bright-orange speech-bubble shape with white text")};`,
+      `- left and center (from 26% to 74% of the height): the photo inside a large circle with a thick orange ring and a thin navy outer ring — ${t.photo};`,
+      `- ${bannerText(t, "a rounded navy pill banner overlapping the bottom of the circle, with white text", "in bold yellow")}`,
+      `- bottom: a rounded orange call-to-action box with a white phone icon and white text: ${t.cta}${t.contacts ? `; to its right ${t.contacts} — navy text` : ""};`,
+      "- a few small orange and navy sparkle dots as decoration.",
+    ],
+  },
+  {
+    key: "cutout",
+    name: "Cut-out hero",
+    logo: "top-left",
+    look: "Bold and energetic, the people as a clean cut-out (no photo background) on brand shapes, heavy italic sans-serif accents.",
+    lines: (t) => [
+      keepLogoClear(t, "top-left block (left 50% of the width, top 20% of the height)"),
+      `- left side under the logo (from 22% to 52% of the height): the headline, left-aligned, huge navy letters, spelled exactly: ${t.headline}${pillText(t, "set in white inside a slanted orange parallelogram")};`,
+      `- right half (from 18% to 76% of the height): the people as a clean cut-out with no photo background, standing in front of a large orange half-circle — ${t.photo};`,
+      `- ${bannerText(t, "left side (from 54% to 74% of the height): a stacked navy box with white text", "in bold yellow")}`,
+      `- bottom: a full-width orange bar with a white phone icon and white text: ${t.cta};`,
+      t.contacts ? `- a navy row along the very bottom with ${t.contacts} in white text.` : "",
+    ],
+  },
+];
+
+/** Picks a layout: different per variation, shifts on every regeneration, and starts at a request-specific offset. */
+export function pickInfoLayout(requestId: string, variationNo: number, versionNo: number) {
+  let hash = 0;
+  for (const ch of requestId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return (hash + Math.max(0, variationNo - 1) + Math.max(0, versionNo)) % INFOAD_LAYOUTS.length;
+}
+
+export function imagePrompt(o: CreativeOptions, companyName: string, industry: string | null, brandColors: string[], visual: string, headline: string, hasLogo: boolean, subline = "", contact: AdContact = {}, layoutIndex = 0) {
   if (o.textInImage === "infoad") {
     const hl = splitHighlights(visual);
-    visual = hl.visual;
     const h = markedText(headline, "[", "]");
     const b = markedText(subline, "{", "}");
     if (!h.marked && hl.pill && h.plain.includes(hl.pill)) h.marked = hl.pill;
     if (!b.marked && hl.banner && b.plain.includes(hl.banner)) b.marked = hl.banner;
-    const site = displayUrl(contact.website);
+    const layout = INFOAD_LAYOUTS[((layoutIndex % INFOAD_LAYOUTS.length) + INFOAD_LAYOUTS.length) % INFOAD_LAYOUTS.length]!;
+    const t: InfoAdText = {
+      headline: `"${h.plain.slice(0, 120)}"`,
+      pill: h.marked,
+      banner: b.plain.slice(0, 180),
+      bannerMark: b.marked,
+      cta: `"Check Your Eligibility"${contact.phone ? ` and, large and bold, "${contact.phone}"` : ""}`,
+      contacts: [contact.email ? `an envelope icon with "Email Us" and "${contact.email}"` : "", displayUrl(contact.website) ? `a globe icon with "Visit Our Website" and "${displayUrl(contact.website)}"` : ""].filter(Boolean).join("; "),
+      photo: hl.visual,
+      hasLogo,
+    };
     return [
-      `Square-format info-style lead ad for ${companyName}${industry ? ` (${industry})` : ""}, designed like a professional social media graphic designer's ad: bright, clean, high-contrast, crisp bold sans-serif typography.`,
+      `Square-format info-style lead ad for ${companyName}${industry ? ` (${industry})` : ""}, designed like a professional social media graphic designer's ad — "${layout.name}" layout. ${layout.look}`,
       "Layout:",
-      hasLogo ? "- top-left block (left 45% of the width, top 24% of the height): plain bright white background ONLY — no heads, hair, people, objects, text or logos there (the company logo is added later);" : "",
-      `- right column, top: the headline in very large, heavy, navy sans-serif, spelled exactly: "${h.plain.slice(0, 120)}"${h.marked ? `; the words "${h.marked}" sit inside a rounded bright-orange pill with white text` : ""};`,
-      `- left and center, from 26% to 70% of the height: a large, warm, authentic photo — ${visual} — the tops of everyone's heads must be BELOW 26% of the height, faces and shoulders fully visible (not cropped, not covered by text), softly blended into a light, airy home background;`,
-      b.plain ? `- across the lower middle: a wide rounded navy banner with white text, spelled exactly: "${b.plain.slice(0, 180)}"${b.marked ? `; the words "${b.marked}" in bold yellow` : ""};` : "",
-      `- bottom-left: a rounded orange call-to-action box with a white phone icon and two lines of white text: "Check Your Eligibility"${contact.phone ? ` and, large and bold, "${contact.phone}"` : ""};`,
-      contact.email || site ? `- bottom-right, separated by a thin navy divider: ${contact.email ? `an envelope icon with "Email Us" and "${contact.email}"` : ""}${contact.email && site ? "; " : ""}${site ? `a globe icon with "Visit Our Website" and "${site}"` : ""} — navy text;` : "",
-      o.extraLine ? `- a slim line of smaller navy text just above the bottom edge, spelled exactly: "${o.extraLine}";` : "",
-      "- a thin orange-and-navy wave stripe along the bottom edge.",
+      ...layout.lines(t).filter((l) => l.replace(/^-\s*/, "").trim()),
+      o.extraLine ? `- a slim line of smaller navy text near the bottom edge, spelled exactly: "${o.extraLine}";` : "",
       brandColors.length ? `Color palette: ${brandColors.join(", ")}, white and a touch of yellow for highlights.` : "",
       `Style: ${[...o.styles, o.customStyle].filter(Boolean).join(", ") || "professional"}.`,
-      "Every word must be spelled exactly as given; no other text, no invented phone numbers, emails, URLs or prices. Do NOT draw any logo, house icon, emblem or company name anywhere — the real logo is added afterwards. No real brands or celebrities.",
+      "Faces and shoulders fully visible (not cropped, not covered by text). Every word must be spelled exactly as given; no other text, no invented phone numbers, emails, URLs or prices. Do NOT draw any logo, house icon, emblem or company name anywhere — the real logo is added afterwards. No real brands or celebrities.",
     ]
       .filter(Boolean)
       .join("\n");
@@ -368,6 +462,7 @@ async function runImageJob(ctx: AuthContext, job: Job) {
   const logo = o.overlayLogo && company.logoKey ? await storage().get(company.logoKey) : null;
   const source = await loadSource(ctx, o);
   const colors = ((v.brandSnapshot.colors as string[] | undefined) ?? []).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
+  const layoutIndex = pickInfoLayout(req.id, v.variationNo, v.currentVersionNo);
   const targets = carousel
     ? (v.cards ?? []).map((c, i) => ({ role: `card_${i + 1}`, visual: c.imagePrompt, headline: c.headline, subline: "" }))
     : [{ role: "primary", visual: v.imagePrompt ?? v.headline, headline: v.headline, subline: o.textInImage === "poster" ? posterSubline(v.description, v.primaryText) : o.textInImage === "infoad" ? (v.description || "").trim() : "" }];
@@ -385,11 +480,18 @@ async function runImageJob(ctx: AuthContext, job: Job) {
   let costUsd = 0;
   for (const t of targets) {
     for (const [base, group] of groups) {
-      const prompt = imagePrompt(o, company.name, company.industry, colors, t.visual, t.headline, Boolean(logo), t.subline, {
-        phone: company.primaryContactPhone,
-        email: company.primaryContactEmail,
-        website: company.website,
-      });
+      const prompt = imagePrompt(
+        o,
+        company.name,
+        company.industry,
+        colors,
+        t.visual,
+        t.headline,
+        Boolean(logo),
+        t.subline,
+        { phone: company.primaryContactPhone, email: company.primaryContactEmail, website: company.website },
+        layoutIndex,
+      );
       const res = await runAi(
         job.organizationId,
         "image",
@@ -409,7 +511,7 @@ async function runImageJob(ctx: AuthContext, job: Job) {
       modelUsed = res.model;
       costUsd += res.costUsd ?? 0;
       const baseBuf = Buffer.from(res.images[0]!.base64, "base64");
-      for (const size of group) rendered.push({ role: t.role, size, buf: await renderToSize(baseBuf, size.width, size.height, logo, o.textInImage === "poster" ? "top-center" : o.textInImage === "infoad" ? "top-left" : "bottom-right") });
+      for (const size of group) rendered.push({ role: t.role, size, buf: await renderToSize(baseBuf, size.width, size.height, logo, o.textInImage === "poster" ? "top-center" : o.textInImage === "infoad" ? INFOAD_LAYOUTS[layoutIndex]!.logo : "bottom-right") });
     }
   }
 

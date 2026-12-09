@@ -34,7 +34,7 @@ import {
 import { submitForApproval } from "@/server/modules/approvals/service";
 import { deleteMedia, getMediaFile, listMedia, updateMedia, uploadMedia, uploadMediaVersion } from "@/server/modules/media/service";
 import { renderToSize } from "@/server/modules/creatives/imaging";
-import { displayUrl, markedText, posterSubline, splitHighlights } from "@/server/modules/creatives/generation";
+import { displayUrl, imagePrompt, INFOAD_LAYOUTS, markedText, pickInfoLayout, posterSubline, splitHighlights } from "@/server/modules/creatives/generation";
 import { S3Driver } from "@/server/modules/storage";
 import { aiGenerationJobs, aiUsageRecords, creativeVariations, mediaLibrary, notifications } from "@/server/db/schema";
 
@@ -201,6 +201,26 @@ describe("bulk multi-company generation", () => {
     expect(prompt).toContain("Do NOT draw any logo");
     const copyCall = ai.calls.find((c) => c.path === "/v1/chat/completions")!;
     expect(JSON.stringify(copyCall.body)).toContain("info-style lead ads");
+  });
+
+  it("rotates info ad layouts across variations and regenerations", () => {
+    const req = "6b1f0a52-6f43-4b8e-9c1b-1a2b3c4d5e6f";
+    const n = INFOAD_LAYOUTS.length;
+    expect(n).toBeGreaterThanOrEqual(5);
+    const firstRun = Array.from({ length: n }, (_, i) => pickInfoLayout(req, i + 1, 0));
+    expect(new Set(firstRun).size).toBe(n); // every variation of a request gets its own layout
+    expect(pickInfoLayout(req, 1, 1)).not.toBe(pickInfoLayout(req, 1, 0)); // regenerating moves to another layout
+    const opts = { textInImage: "infoad", styles: [], sizes: [], variations: 1, quality: "high", useBrandGuidelines: true, overlayLogo: true, autoCompliance: false, submitForApproval: false, creativeType: "static_image" } as unknown as Parameters<typeof imagePrompt>[0];
+    const prompts = INFOAD_LAYOUTS.map((_, i) =>
+      imagePrompt(opts, "Complete Homecare PA", "Home care", ["#08509C"], 'Caregiver and senior.\n\nHighlights: pill="switch" banner="today"', "Want to switch?", true, "Call us today", { phone: "(215) 714-8062", email: "a@b.com", website: "https://b.com" }, i),
+    );
+    expect(new Set(prompts).size).toBe(n);
+    for (const p of prompts) {
+      for (const must of ['"Want to switch?"', '"switch"', '"Call us today"', '"today"', "(215) 714-8062", "a@b.com", "b.com", "Check Your Eligibility", "Do NOT draw any logo"]) expect(p).toContain(must);
+      expect(p).not.toContain("Highlights:");
+      expect(p).not.toMatch(/\n- \n/);
+    }
+    expect(new Set(INFOAD_LAYOUTS.map((l) => l.logo))).toEqual(new Set(["top-left", "top-center"]));
   });
 
   it("parses highlight markers for info ads", () => {

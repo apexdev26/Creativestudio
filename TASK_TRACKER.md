@@ -527,3 +527,9 @@ Researched December 2026 against each vendor's own site/docs.
 - [x] Client feedback: no visible box behind the logo and the photo must be fully visible → card replaced by a soft white radial glow; prompt keeps the corner plain white and places the photo below it with faces uncropped
 - [x] Tests: prompt contents incl. contact details and extra line, marker parsing, top-left logo pixels
 - Note: questions about personal attributes (e.g. "Are you on Medicaid?") can be rejected by Meta ad review — the compliance check flags them
+
+## Info ad layout variety (Dec 2026) ✅ (code ✅ · tested against the fake API; live run pending)
+- [x] Client feedback: info ads always came out with the same design
+- [x] Five distinct layouts (classic split, centered magazine, photo right, circle portrait, cut-out hero), each with its own typography and decoration; required texts (headline + pill, banner + highlight, CTA phone, email, website) are in every layout
+- [x] `pickInfoLayout`: each variation of a request gets a different layout, every regeneration moves to the next one, and each request starts at its own offset; the logo position follows the layout (top-left or top-center)
+- [x] Tests: rotation, all layouts carry every required text, no empty bullet lines

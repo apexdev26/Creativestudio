@@ -56,14 +56,14 @@ export async function renderToSize(base: Buffer, width: number, height: number, 
     if (corner) {
       // Info ads: a soft white glow (no visible edges) behind the logo keeps it legible and hides anything
       // the image model drew in the reserved corner, while the photo below stays fully visible.
-      const glowW = Math.min(width, Math.round(resized.info.width * 1.45 + pad * 2));
-      const glowH = Math.min(height, Math.round(resized.info.height * 1.6 + pad * 2));
+      const glowW = Math.min(width, Math.round(resized.info.width * 1.12 + pad));
+      const glowH = Math.min(height, Math.round(resized.info.height * 1.25 + pad));
       const cx = Math.round(Math.max(0, left) + resized.info.width / 2);
       const cy = Math.round(Math.max(0, y) + resized.info.height / 2);
       const gx = Math.max(0, cx - Math.round(glowW / 2));
       const gy = Math.max(0, cy - Math.round(glowH / 2));
       const glow = Buffer.from(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${glowW}" height="${glowH}"><defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="72%" stop-color="#fff" stop-opacity="0.97"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><ellipse cx="${glowW / 2}" cy="${glowH / 2}" rx="${glowW / 2}" ry="${glowH / 2}" fill="url(#g)"/></svg>`,
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${glowW}" height="${glowH}"><defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="80%" stop-color="#fff" stop-opacity="0.92"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><ellipse cx="${glowW / 2}" cy="${glowH / 2}" rx="${glowW / 2}" ry="${glowH / 2}" fill="url(#g)"/></svg>`,
       );
       layers.push({ input: glow, left: gx, top: gy });
     }

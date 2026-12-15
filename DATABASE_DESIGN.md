@@ -329,6 +329,7 @@ Provider catalogue (`openai`, `anthropic`, `gemini`) is code (`providers/registr
 | 0009 | `drizzle/0009_maintenance_and_performance.sql` | post-P9 | approval_assignments.reminded_at / escalated_at + index (status, due_at); reporting_snapshots index (organization_id, level, day) |
 | 0010 | `drizzle/0010_self_signup.sql` | post-P9 | users_status_chk allows `pending` (self sign-up awaiting approval) |
 | 0011 | `drizzle/0011_email_change_leonardo.sql` | post-P9 | email_change_tokens (user_id, new_email, token_hash, expires_at 24 h, used_at) — pending sign-in email changes; ai_provider_configs.provider_key check allows `leonardo` |
+| 0012 | `drizzle/0012_smtp_settings.sql` | post-P9 | secret_vault.owner_type check allows `email_smtp` (SMTP password, owner_id = organization id). Non-secret SMTP fields live in `organizations.settings.email` (`{enabled, host, port, security, username, fromEmail, fromName, replyTo, updatedAt, lastTest}`) |
 
 Commands: `npm run db:generate` (diff schema → new SQL file), `npm run db:migrate` (apply). Never edit an applied migration; add a new one.
 Permission catalogue and system roles are **synced idempotently** on migrate (`scripts/migrate.ts` → `syncPermissions()`), so adding a permission in code doesn't need hand-written SQL.

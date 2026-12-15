@@ -9,7 +9,7 @@ import { AppError, badRequest, notFound } from "@/server/http/errors";
 import { hashPassword, passwordPolicyError, verifyPassword } from "@/server/security/password";
 import { generateToken, hashToken } from "@/server/security/tokens";
 import { recordAudit } from "@/server/modules/audit/service";
-import { absoluteLink, emailEnabled, queueEmail, renderEmail } from "@/server/modules/email/service";
+import { absoluteLink, emailAvailable, queueEmail, renderEmail } from "@/server/modules/email/service";
 import type { RequestMeta } from "./service";
 import { APP_NAME_TOKEN } from "@/lib/branding";
 
@@ -51,7 +51,9 @@ export async function requestPasswordReset(raw: unknown, meta: RequestMeta) {
   const { email } = resetRequestSchema.parse(raw);
   const db = await getDb();
   const [u] = await db.select().from(users).where(and(eq(users.email, email), isNull(users.deletedAt)));
-  if (!u || u.status !== "active" || !u.passwordHash || !emailEnabled()) return { emailEnabled: emailEnabled() };
+  // The response depends only on the installation's setup, never on whether the account exists.
+  const publicEmail = await emailAvailable(null);
+  if (!u || u.status !== "active" || !u.passwordHash || !(await emailAvailable(u.organizationId))) return { emailEnabled: publicEmail };
   const token = generateToken();
   await db.transaction(async (tx) => {
     await tx.delete(passwordResetTokens).where(and(eq(passwordResetTokens.userId, u.id), isNull(passwordResetTokens.usedAt)));
@@ -81,7 +83,7 @@ export async function requestPasswordReset(raw: unknown, meta: RequestMeta) {
     const anonymous = { organizationId: u.organizationId, userId: null, email: null, ...meta } as unknown as AuthContext;
     await recordAudit(anonymous, { action: "auth.password_reset_request", entityType: "user", entityId: u.id }, tx);
   });
-  return { emailEnabled: true };
+  return { emailEnabled: publicEmail };
 }
 
 /** Set a new password from a reset link. Signs out every session. */
@@ -130,7 +132,7 @@ export async function getMyProfile(ctx: AuthContext) {
     .where(and(eq(emailChangeTokens.userId, ctx.userId), isNull(emailChangeTokens.usedAt), gt(emailChangeTokens.expiresAt, new Date())))
     .orderBy(desc(emailChangeTokens.createdAt))
     .limit(1);
-  return { name: u.name, email: u.email, pendingEmail: pending?.newEmail ?? null, pendingExpiresAt: pending?.expiresAt ?? null, emailDelivery: emailEnabled() };
+  return { name: u.name, email: u.email, pendingEmail: pending?.newEmail ?? null, pendingExpiresAt: pending?.expiresAt ?? null, emailDelivery: await emailAvailable(ctx.organizationId) };
 }
 
 export async function updateMyProfile(ctx: AuthContext, raw: unknown) {
@@ -164,7 +166,7 @@ export async function requestEmailChange(ctx: AuthContext, raw: unknown) {
   if (data.newEmail === u.email) throw new AppError("validation_failed", "That's already your sign-in email.", { fieldErrors: { newEmail: ["Same as current email"] } });
   await assertEmailFree(data.newEmail, u.id, db);
 
-  if (!emailEnabled()) {
+  if (!(await emailAvailable(ctx.organizationId))) {
     await db.transaction(async (tx) => {
       await assertEmailFree(data.newEmail, u.id, tx);
       await tx.update(users).set({ email: data.newEmail }).where(eq(users.id, u.id));

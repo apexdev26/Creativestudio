@@ -171,7 +171,10 @@ Keep the bucket private (no public access); the app streams files through access
 
 **Flow:** Creative Studio or a creative page → *Send for approval* (choose reviewers, optional message and due date) → reviewers see it in **Creative Approval Center → My queue** → open the review page → comment, draw annotations on the image, compare versions, upload a replacement, then **Approve / Request revision / Reject** (feedback required for the last two). Edits to an approved creative or a new version after a revision request automatically send it back to the reviewers.
 
-**Email (optional):** in-app notifications always work. To also email reviewers, creators and invitees, set for example:
+**Email (optional):** in-app notifications always work. Emails (invitations, password resets, notifications) can be set up in two ways — the first one that is configured wins:
+
+1. **In the app — Settings → Email delivery** (Super Administrator): SMTP server, port, encryption (STARTTLS 587 / SSL 465), username, password, from address/name and reply-to, with quick-setup buttons for Gmail/Google Workspace, Microsoft 365, Zoho, Postmark, Resend, SendGrid and Amazon SES and a **Send test email** button. The password is stored encrypted in the secret vault. Nothing to redeploy. On Vercel use port 587 or 465 (outbound port 25 is commonly blocked).
+2. **Environment variables** (e.g. Vercel → Project → Settings → Environment Variables, then redeploy) — used when nothing is saved in Settings or the saved settings are switched off:
 ```powershell
 # .env / host secrets
 # EMAIL_DRIVER=smtp

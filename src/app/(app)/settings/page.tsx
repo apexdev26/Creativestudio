@@ -7,6 +7,8 @@ import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, PageH
 import { RoleEditor } from "@/components/settings/role-editor";
 import { BrandingEditor } from "@/components/settings/branding-editor";
 import { getBranding } from "@/server/modules/branding/service";
+import { getEmailSettings } from "@/server/modules/email/settings";
+import { EmailSettingsEditor } from "@/components/settings/email-settings-editor";
 
 export const metadata = { title: "Settings" };
 
@@ -16,6 +18,7 @@ export default async function SettingsPage() {
   const canManageRoles = page.can("roles.manage");
   const canManageSettings = page.can("settings.manage");
   const branding = canManageSettings ? { ...(await getBranding(page.ctx.organizationId)), year: new Date().getUTCFullYear() } : null;
+  const emailView = canManageSettings ? await getEmailSettings(page.ctx) : null;
   const perms = ALL_PERMISSIONS.map((key) => ({ key, ...PERMISSIONS[key] }));
   const categories = [...new Set(perms.map((p) => p.category))];
 
@@ -23,7 +26,7 @@ export default async function SettingsPage() {
     <>
       <PageHeader
         title="Settings"
-        description={canManageSettings ? "Branding, roles & permissions for your organization" : "Roles & permissions for your organization"}
+        description={canManageSettings ? "Branding, email delivery, roles & permissions for your organization" : "Roles & permissions for your organization"}
         actions={canManageRoles ? <RoleEditor permissions={perms} ownPermissions={[...page.access.orgPermissions]} /> : null}
       />
       {branding ? (
@@ -34,6 +37,21 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent>
             <BrandingEditor initial={branding} />
+          </CardContent>
+        </Card>
+      ) : null}
+      {emailView && branding ? (
+        <Card className="mb-4" id="email">
+          <CardHeader>
+            <CardTitle>Email delivery</CardTitle>
+            <CardDescription>
+              The SMTP server used to send invitations, password resets and notifications. Settings saved here take priority; if none are saved (or they are
+              switched off), the server&apos;s environment variables are used — e.g. <code>EMAIL_DRIVER</code>, <code>SMTP_URL</code> /{" "}
+              <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> set in Vercel.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <EmailSettingsEditor initial={JSON.parse(JSON.stringify(emailView))} appName={branding.appName} adminEmail={page.ctx.email} />
           </CardContent>
         </Card>
       ) : null}

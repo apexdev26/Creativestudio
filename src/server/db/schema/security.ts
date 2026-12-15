@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { organizations, users } from "./core";
 
-export const SECRET_OWNER_TYPES = ["meta_connection", "ai_provider", "user_mfa", "user_mfa_pending"] as const;
+export const SECRET_OWNER_TYPES = ["meta_connection", "ai_provider", "user_mfa", "user_mfa_pending", "email_smtp"] as const;
 export type SecretOwnerType = (typeof SECRET_OWNER_TYPES)[number];
 
 /**
@@ -27,7 +27,7 @@ export const secretVault = pgTable(
   (t) => [
     unique("secret_vault_owner_uq").on(t.ownerType, t.ownerId),
     index("secret_vault_org_idx").on(t.organizationId),
-    check("secret_vault_owner_type_chk", sql`${t.ownerType} in ('meta_connection','ai_provider','user_mfa','user_mfa_pending')`),
+    check("secret_vault_owner_type_chk", sql`${t.ownerType} in ('meta_connection','ai_provider','user_mfa','user_mfa_pending','email_smtp')`),
   ],
 );
 

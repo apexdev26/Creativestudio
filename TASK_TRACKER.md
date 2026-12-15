@@ -533,3 +533,31 @@ Researched December 2026 against each vendor's own site/docs.
 - [x] Five distinct layouts (classic split, centered magazine, photo right, circle portrait, cut-out hero), each with its own typography and decoration; required texts (headline + pill, banner + highlight, CTA phone, email, website) are in every layout
 - [x] `pickInfoLayout`: each variation of a request gets a different layout, every regeneration moves to the next one, and each request starts at its own offset; the logo position follows the layout (top-left or top-center)
 - [x] Tests: rotation, all layouts carry every required text, no empty bullet lines
+
+## SMTP settings in the app + Vercel environment fallback (Dec 2026) ✅ (code ✅ · tested with a captured transport and a real failing SMTP lookup; not yet sent through a real mailbox)
+- [x] Settings → Email delivery (`settings.manage`): host, port, STARTTLS/SSL, username, password, from email/name, reply-to, on/off; quick setup for Gmail, Microsoft 365, Zoho, Postmark (`smtp.postmarkapp.com:587`, Server API Token as username + password), Resend, SendGrid, Amazon SES; "Send test email" with readable errors; Remove
+- [x] Password encrypted in `secret_vault` (`email_smtp`, migration `0012_smtp_settings`), never returned; other fields in `organizations.settings.email`; audited
+- [x] Delivery order: saved SMTP (when on) → environment variables (`EMAIL_DRIVER` smtp/resend/log, e.g. on Vercel) → none; every "is email available" check (invites, password reset, email change, notifications, Team banner) uses the same rule
+- [x] Security: public-host check in production (SSRF), TLS required, header-injection-safe sender fields, credential-free error messages, test sends rate-limited
+- [x] Tests: `tests/email-settings.test.ts` (7); typecheck, 198 tests and production build pass; browser check on a seeded instance (save, status badge, saved-password placeholder, test send to a non-existent host shows "SMTP server not found")
+- [ ] Send a real test email with your provider's SMTP credentials (Settings → Email delivery → Send test email)
+
+## Invitation emails for new members (Dec 2026) ✅ (code ✅ · tested with captured emails + local log driver; live delivery depends on the server's email provider)
+- [x] Root cause of "users don't get an invitation email": invitations and the email were already built, but with no `EMAIL_DRIVER` the email is silently skipped — and the dialog always said "email delivery is not configured", even when it was
+- [x] Richer invitation email: who invited them, roles, companies, sign-in email, expiry date, Accept button + plain backup link; branded app name
+- [x] Invite dialog and Resend invitation show the truth: "Invitation email sent to …" or "No email was sent — share this link"; API returns `emailEnabled`, `emailTo`
+- [x] Team page warns admins when email delivery is off
+- [x] Existing members added to a company also get an email (respects their notification setting)
+- [x] Tests: `tests/invitations.test.ts` (content, working link, resend invalidates old link, no-email fallback, company assignment email); typecheck and 191 tests pass; browser check on a seeded test instance (dialog + logged email)
+- [ ] Production: set `EMAIL_DRIVER=resend` + `RESEND_API_KEY` + `EMAIL_FROM` (or `smtp` + `SMTP_URL`) on the server, with SPF/DKIM for the sending domain — until then no email leaves the app
+
+## Migration history bridge for databases from the earlier offline build (Dec 2026) ✅
+- [x] Problem: a database migrated by the earlier deploy zip recorded `0010_email_change` / `0011_leonardo_provider`; drizzle would skip the newer-numbered but older-dated `0010_self_signup` and `0011_email_change_leonardo` would fail (`email_change_tokens` already exists)
+- [x] `src/server/db/reconcile.ts` runs before migrations (PGlite and Postgres): only when the old entries exist and the new ones don't, it applies the combined effect idempotently (table, indexes, `pending` status, Leonardo constraint) and records both migrations exactly as drizzle would. Fresh and already-current databases are untouched; migration files unchanged
+- [x] Tests: `tests/migration-reconcile.test.ts`; typecheck, 187 tests and production build pass
+
+## SMTP password reuse guard (Dec 2026) ✅
+- [x] Review of the email-delivery update: a blank password reused the saved SMTP password even after the host, port or username changed, which could send the stored secret to another server
+- [x] Saving or test-sending with a changed host/port/username now requires the password again (`assertPasswordReuseAllowed`); test in `tests/email-settings.test.ts`
+- [x] Production database: migration `0012_smtp_settings` applied and recorded in `drizzle.__drizzle_migrations`
+

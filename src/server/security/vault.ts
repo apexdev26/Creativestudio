@@ -34,6 +34,8 @@ export function secretAad(ownerType: SecretOwnerType, organizationId: string, ow
     case "user_mfa":
     case "user_mfa_pending":
       return `${organizationId}:mfa:${ownerId}`;
+    case "email_smtp":
+      return `${organizationId}:smtp:${ownerId}`;
   }
 }
 

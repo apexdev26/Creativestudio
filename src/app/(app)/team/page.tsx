@@ -3,6 +3,7 @@ import { Users } from "lucide-react";
 import { getPageContext, guard } from "@/server/auth/page";
 import { listMembers } from "@/server/modules/members/service";
 import { listRoles } from "@/server/modules/rbac/roles";
+import { emailAvailable } from "@/server/modules/email/service";
 import { memberListQuerySchema } from "@/lib/validation/member";
 import { Alert, Avatar, Badge, Card, EmptyState, Input, PageHeader, Select, TBody, TD, TH, THead, TR, Table } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,19 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           ) : null
         }
       />
+      {canManage && !(await emailAvailable(page.ctx.organizationId)) ? (
+        <Alert variant="warning" className="mb-4">
+          Invitation emails are off: no email delivery is set up.{" "}
+          {page.can("settings.manage") ? (
+            <Link href="/settings#email" className="font-medium underline">
+              Add your SMTP server in Settings → Email delivery
+            </Link>
+          ) : (
+            "Ask your Super Administrator to add an SMTP server in Settings → Email delivery"
+          )}
+          . Until then new members still get an invitation, but you&apos;ll need to copy the one-time link and send it yourself.
+        </Alert>
+      ) : null}
       {canManage && members.some((m) => m.status === "pending") && query.status !== "pending" ? (
         <Link href="/team?status=pending" className="mb-4 block">
           <Alert variant="warning">

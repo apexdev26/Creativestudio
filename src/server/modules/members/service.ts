@@ -7,7 +7,7 @@ import { authorize, authorizeAnywhere, can, canAccessCompany, getAccess, loadAcc
 import { assertCanGrant, loadRoles, otherActiveSuperAdmins } from "@/server/modules/rbac/roles";
 import { recordAudit } from "@/server/modules/audit/service";
 import { notify } from "@/server/modules/notifications/service";
-import { queueEmail, renderEmail } from "@/server/modules/email/service";
+import { emailAvailable, queueEmail, renderEmail } from "@/server/modules/email/service";
 import { APP_NAME_TOKEN } from "@/lib/branding";
 import { revokeUserSessions } from "@/server/modules/auth/service";
 import { generateToken, hashToken } from "@/server/security/tokens";
@@ -120,19 +120,45 @@ async function issueInvitation(ctx: AuthContext, userId: string) {
   const url = inviteUrl(token);
   // Email the link when an email driver is configured (the link is encrypted inside the queued job).
   const [u] = await db.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, userId));
-  const job = u
-    ? await queueEmail(ctx.organizationId, {
-        to: u.email,
-        ...renderEmail({
-          title: `${ctx.name} invited you to ${APP_NAME_TOKEN}`,
-          body: `Hi ${u.name}, you've been invited to join your team's ${APP_NAME_TOKEN} workspace. The link expires in ${INVITE_TTL_DAYS} days and works once.`,
-          link: url,
-          linkLabel: "Accept invitation",
-          footer: "If you weren't expecting this invitation, you can ignore this email.",
-        }),
-      })
-    : null;
-  return { inviteUrl: url, expiresAt, emailQueued: Boolean(job) };
+  const job = u ? await queueEmail(ctx.organizationId, { to: u.email, ...(await invitationEmail(ctx, userId, u, url, expiresAt)) }) : null;
+  return { inviteUrl: url, expiresAt, emailQueued: Boolean(job), emailEnabled: await emailAvailable(ctx.organizationId), emailTo: u?.email ?? null };
+}
+
+/** The invitation email: who invited them, the access they'll get, and the one-time link. */
+async function invitationEmail(ctx: AuthContext, userId: string, u: { email: string; name: string }, url: string, expiresAt: Date) {
+  const db = await getDb();
+  const [roleRows, companyRows] = await Promise.all([
+    db
+      .select({ name: roles.name })
+      .from(userRoles)
+      .innerJoin(roles, eq(roles.id, userRoles.roleId))
+      .where(and(eq(userRoles.userId, userId), isNull(userRoles.companyId))),
+    db
+      .select({ name: companies.name })
+      .from(companyMembers)
+      .innerJoin(companies, eq(companies.id, companyMembers.companyId))
+      .where(and(eq(companyMembers.userId, userId), eq(companyMembers.organizationId, ctx.organizationId), isNull(companies.deletedAt))),
+  ]);
+  const expiry = expiresAt.toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
+  const body = [
+    `Hi ${u.name},`,
+    "",
+    `${ctx.name} has invited you to join ${APP_NAME_TOKEN}.`,
+    roleRows.length ? `Your role: ${roleRows.map((r) => r.name).join(", ")}` : "",
+    companyRows.length ? `Companies: ${companyRows.map((c) => c.name).sort().join(", ")}` : "",
+    `Sign-in email: ${u.email}`,
+    "",
+    `Click the button below to choose your password and activate your account. The link works once and expires on ${expiry} (${INVITE_TTL_DAYS} days).`,
+  ]
+    .filter((l, i, all) => l !== "" || (all[i - 1] ?? "") !== "")
+    .join("\n");
+  return renderEmail({
+    title: `${ctx.name} invited you to ${APP_NAME_TOKEN}`,
+    body,
+    link: url,
+    linkLabel: "Accept invitation",
+    footer: "If you weren't expecting this invitation, you can ignore this email — no account is activated until the link is used.",
+  });
 }
 
 /**
@@ -370,8 +396,11 @@ export async function assignCompany(ctx: AuthContext, input: unknown) {
       companyId: company.id,
       type: "member.company_assigned",
       title: `You were assigned to ${company.name}`,
-      body: data.isApprover ? "You are an approver for this company." : null,
+      body: `${ctx.name} gave you access to ${company.name}.${data.isApprover ? " You are an approver for this company." : ""}`,
       link: `/companies/${company.id}`,
+      // Active members also get an email (respecting their notification preference). Invited members get
+      // the access summary in their invitation email instead.
+      email: true,
     });
   }
   return { ok: true, created: isNew };

@@ -78,6 +78,8 @@ export async function rlsStatus(db?: Db): Promise<{ enforced: boolean; role: str
 
 export async function migratePglite(db: Db) {
   const { migrate } = await import("drizzle-orm/pglite/migrator");
+  const { reconcileLegacyMigrations } = await import("./reconcile");
+  await reconcileLegacyMigrations(db, MIGRATIONS_DIR);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await migrate(db as any, { migrationsFolder: MIGRATIONS_DIR });
   const { syncPermissionsAndSystemRoles } = await import("@/server/modules/rbac/sync");
@@ -86,6 +88,8 @@ export async function migratePglite(db: Db) {
 
 export async function migratePostgres(db: Db) {
   const { migrate } = await import("drizzle-orm/postgres-js/migrator");
+  const { reconcileLegacyMigrations } = await import("./reconcile");
+  await reconcileLegacyMigrations(db, MIGRATIONS_DIR);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await migrate(db as any, { migrationsFolder: MIGRATIONS_DIR });
   const { syncPermissionsAndSystemRoles } = await import("@/server/modules/rbac/sync");

@@ -88,6 +88,7 @@ export const RATE_LIMITS = {
   invite: { name: "invite-accept", limit: 10, windowMs: 15 * 60_000 },
   signup: { name: "signup", limit: 5, windowMs: 60 * 60_000 },
   passwordReset: { name: "password-reset", limit: 5, windowMs: 15 * 60_000 },
+  emailTest: { name: "email-test", limit: 10, windowMs: 15 * 60_000 },
   apiRead: { name: "api-read", limit: 600, windowMs: 60_000 },
   apiWrite: { name: "api-write", limit: 120, windowMs: 60_000 },
 } satisfies Record<string, RateLimitRule>;

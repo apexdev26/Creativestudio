@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, type DbOrTx } from "@/server/db/client";
 import { notifications, users } from "@/server/db/schema";
 import type { AuthContext } from "@/server/auth/context";
-import { absoluteLink, emailEnabled, queueEmail, renderEmail } from "@/server/modules/email/service";
+import { absoluteLink, emailAvailable, queueEmail, renderEmail } from "@/server/modules/email/service";
 
 export interface NewNotification {
   organizationId: string;
@@ -29,7 +29,7 @@ export async function notify(items: NewNotification | NewNotification[], db?: Db
   const conn = db ?? (await getDb());
   await conn.insert(notifications).values(list.map(({ email: _e, ...n }) => ({ ...n, link: safeLink(n.link) })));
   const emailing = list.filter((n) => n.email);
-  if (!emailing.length || !emailEnabled()) return;
+  if (!emailing.length || !(await emailAvailable(emailing[0]!.organizationId, conn))) return;
   const recipients = await conn
     .select({ id: users.id, email: users.email })
     .from(users)
@@ -45,7 +45,7 @@ export async function notify(items: NewNotification | NewNotification[], db?: Db
 export async function getNotificationPrefs(ctx: AuthContext) {
   const db = await getDb();
   const [u] = await db.select({ emailNotifications: users.emailNotifications }).from(users).where(eq(users.id, ctx.userId));
-  return { emailNotifications: u?.emailNotifications ?? true, emailAvailable: emailEnabled() };
+  return { emailNotifications: u?.emailNotifications ?? true, emailAvailable: await emailAvailable(ctx.organizationId) };
 }
 
 export async function setNotificationPrefs(ctx: AuthContext, prefs: { emailNotifications: boolean }) {

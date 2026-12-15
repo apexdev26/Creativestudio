@@ -45,6 +45,10 @@ Base URL: `{APP_URL}/api` · JSON over HTTPS · Status: ✅ implemented & tested
 |---|---|---|---|
 | GET | `/settings/branding` | signed in | `{appName, companyName, copyrightText, logoUrl, hasCustomLogo}` |
 | PUT | `/settings/branding` | `settings.manage` | `{appName 2–60, companyName 2–80, copyrightText 0–200}` (plain text, no `<` `>`); audited |
+| GET | `/settings/email` | `settings.manage` | `{settings: {enabled, host, port, security, username, fromEmail, fromName, replyTo, updatedAt, lastTest} \| null, hasPassword, active, environment}` — the password is never returned; `active.source` = `settings` \| `environment` \| `none` |
+| PUT | `/settings/email` | `settings.manage` | `{enabled, host, port 1–65535, security: starttls\|ssl, username, password? (blank keeps saved), fromEmail, fromName, replyTo?}`; password stored in `secret_vault` (`email_smtp`); in production the host must resolve to a public address; audited |
+| DELETE | `/settings/email` | `settings.manage` | Removes saved SMTP settings and password (falls back to environment variables) |
+| POST | `/settings/email/test` | `settings.manage` | Same body as PUT; sends a test email to the caller synchronously; 400 with a readable reason on failure (never includes credentials); rate-limited 10 / 15 min |
 | POST / DELETE | `/settings/branding/logo` | `settings.manage` | multipart `file` (PNG/JPEG/WebP ≤ 2 MB → re-encoded PNG ≤ 512 px) / back to default logo |
 | GET | `/branding/logo` | **public** | custom logo PNG (`nosniff`, sandbox CSP) or 302 to the default `/brand/default-logo.jpg` |
 
@@ -249,6 +253,7 @@ Visibility as above (`creatives.view` in the company; otherwise 404). Decisions 
 \* comment = any of `creatives.generate`, `creatives.approve`, `creatives.reject`, `creatives.assign` in the company.
 
 `POST /members` now also returns `emailQueued` (invite link emailed when an email driver is configured).
+`POST /members` and `POST /members/:id/resend-invite` return `{ inviteUrl, expiresAt, emailQueued, emailEnabled, emailTo }` — `emailEnabled: false` means no email driver is configured, so the admin must share `inviteUrl` manually. The invitation email names the inviter, the member's roles and companies, the sign-in email and the expiry date. Adding an existing active member to a company (`POST /members/assign-company`) also emails them (respecting their notification preference).
 
 ## Ad publishing from approved creatives (Phase 6) ✅ (tested against the fake Graph API)
 

@@ -1,20 +1,42 @@
 "use client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Copy, LoaderCircle, UserPlus } from "lucide-react";
+import { Copy, LoaderCircle, MailCheck, MailX, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, Checkbox, Field, Input } from "@/components/ui/primitives";
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { api, ApiError } from "@/lib/api-client";
 
-export function InviteLinkBox({ url, expiresAt }: { url: string; expiresAt: string }) {
+export type InviteResult = { inviteUrl: string; expiresAt: string; emailQueued?: boolean; emailEnabled?: boolean; emailTo?: string | null };
+
+export function InviteLinkBox({ invite }: { invite: InviteResult }) {
   const [copied, setCopied] = React.useState(false);
+  const url = invite.inviteUrl;
+  const expires = new Date(invite.expiresAt).toLocaleDateString("en-US", { dateStyle: "medium" });
   return (
     <div className="flex flex-col gap-2">
-      <Alert variant="success">
-        Invitation created. Email delivery is not configured yet, so share this one-time link securely with the member. It expires{" "}
-        {new Date(expiresAt).toLocaleDateString("en-US", { dateStyle: "medium" })} and is shown only once.
-      </Alert>
+      {invite.emailQueued ? (
+        <Alert variant="success">
+          <span className="flex items-start gap-2">
+            <MailCheck className="mt-0.5 size-4 shrink-0" />
+            <span>
+              Invitation email sent to <strong>{invite.emailTo}</strong>. The link expires {expires}. The link below is a backup — share it only if
+              the email doesn&apos;t arrive (check spam first).
+            </span>
+          </span>
+        </Alert>
+      ) : (
+        <Alert variant="warning">
+          <span className="flex items-start gap-2">
+            <MailX className="mt-0.5 size-4 shrink-0" />
+            <span>
+              Invitation created, but <strong>no email was sent</strong>
+              {invite.emailEnabled === false ? " — no email delivery is set up yet (Settings → Email delivery)" : ""}. Share this one-time link securely
+              with the member. It expires {expires} and is shown only once.
+            </span>
+          </span>
+        </Alert>
+      )}
       <div className="flex gap-2">
         <Input readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Invitation link" className="font-mono text-xs" />
         <Button
@@ -41,7 +63,7 @@ export function InviteDialog({ roles, companies }: { roles: { id: string; name: 
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
-  const [result, setResult] = React.useState<{ inviteUrl: string; expiresAt: string; emailQueued?: boolean } | null>(null);
+  const [result, setResult] = React.useState<InviteResult | null>(null);
   const [roleIds, setRoleIds] = React.useState<string[]>([]);
   const [selected, setSelected] = React.useState<Record<string, { approver: boolean }>>({});
 
@@ -60,7 +82,7 @@ export function InviteDialog({ roles, companies }: { roles: { id: string; name: 
     setErrors({});
     const fd = new FormData(e.currentTarget);
     try {
-      const res = await api<{ inviteUrl: string; expiresAt: string; emailQueued?: boolean }>("/api/members", {
+      const res = await api<InviteResult>("/api/members", {
         method: "POST",
         body: {
           email: fd.get("email"),
@@ -94,11 +116,10 @@ export function InviteDialog({ roles, companies }: { roles: { id: string; name: 
           <UserPlus /> Invite member
         </Button>
       </DialogTrigger>
-      <DialogContent title="Invite member" description="The member sets their own password when accepting the invitation." className="max-w-2xl">
+      <DialogContent title="Invite member" description="We email the member a one-time invitation link; they choose their own password when accepting it." className="max-w-2xl">
         {result ? (
           <>
-            {result.emailQueued ? <p className="text-sm text-muted-foreground">An invitation email is on its way. You can also share the link below directly.</p> : null}
-            <InviteLinkBox url={result.inviteUrl} expiresAt={result.expiresAt} />
+            <InviteLinkBox invite={result} />
             <DialogFooter>
               <Button onClick={() => setOpen(false)}>Done</Button>
             </DialogFooter>
@@ -160,7 +181,7 @@ export function InviteDialog({ roles, companies }: { roles: { id: string; name: 
             ) : null}
             <DialogFooter>
               <Button type="submit" disabled={pending}>
-                {pending ? <LoaderCircle className="animate-spin" /> : null} Create invitation
+                {pending ? <LoaderCircle className="animate-spin" /> : null} Send invitation
               </Button>
             </DialogFooter>
           </form>

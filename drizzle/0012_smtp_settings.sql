@@ -1,0 +1,2 @@
+ALTER TABLE "secret_vault" DROP CONSTRAINT "secret_vault_owner_type_chk";--> statement-breakpoint
+ALTER TABLE "secret_vault" ADD CONSTRAINT "secret_vault_owner_type_chk" CHECK ("secret_vault"."owner_type" in ('meta_connection','ai_provider','user_mfa','user_mfa_pending','email_smtp'));

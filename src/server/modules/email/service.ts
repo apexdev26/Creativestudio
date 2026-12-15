@@ -31,8 +31,19 @@ export function setEmailSender(s: Sender | undefined) {
   senderOverride = s;
 }
 
+/** Email configured through the server's environment variables (EMAIL_DRIVER), ignoring saved SMTP settings. */
 export function emailEnabled() {
   return Boolean(senderOverride) || env().EMAIL_DRIVER !== "none";
+}
+
+/**
+ * Whether emails can be sent for an organization: its saved SMTP settings (Settings → Email delivery) or
+ * the environment's EMAIL_DRIVER. `null` = the installation's organization (public pages).
+ */
+export async function emailAvailable(organizationId: string | null, db?: DbOrTx) {
+  if (emailEnabled()) return true;
+  const { smtpEnabled } = await import("./settings");
+  return smtpEnabled(organizationId, db);
 }
 
 export function emailStatus() {
@@ -42,10 +53,36 @@ export function emailStatus() {
 
 let smtp: Transporter | undefined;
 
-async function deliver(msg: EmailMessage) {
+async function deliver(msg: EmailMessage, organizationId: string): Promise<string> {
+  const e = env();
+  if (senderOverride) {
+    await senderOverride({ ...msg, from: e.EMAIL_FROM ?? "no-reply@localhost" });
+    return "test";
+  }
+  // 1. SMTP settings saved by an administrator take precedence.
+  const { getActiveSmtp, smtpTransport, smtpFrom, describeSmtpError } = await import("./settings");
+  const smtpCfg = await getActiveSmtp(organizationId);
+  if (smtpCfg) {
+    const transport = smtpTransport(smtpCfg);
+    try {
+      await transport.sendMail({ from: smtpFrom(smtpCfg), to: msg.to, replyTo: smtpCfg.replyTo || undefined, subject: msg.subject, text: msg.text, html: msg.html });
+    } catch (err) {
+      const auth = (err as { code?: string }).code === "EAUTH";
+      // Wrong credentials won't fix themselves on retry; network problems might.
+      throw new AppError(auth ? "bad_request" : "upstream_error", describeSmtpError(err));
+    } finally {
+      transport.close();
+    }
+    return "settings-smtp";
+  }
+  // 2. Otherwise the server's environment variables (e.g. set on Vercel).
+  await deliverViaEnv(msg);
+  return e.EMAIL_DRIVER;
+}
+
+async function deliverViaEnv(msg: EmailMessage) {
   const e = env();
   const from = e.EMAIL_FROM ?? "no-reply@localhost";
-  if (senderOverride) return senderOverride({ ...msg, from });
   switch (e.EMAIL_DRIVER) {
     case "none":
       return;
@@ -92,7 +129,8 @@ export function renderEmail(opts: { title: string; body?: string | null; link?: 
   const html = `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#111;max-width:560px;margin:auto;padding:24px">
 <h2 style="font-size:18px;margin:0 0 12px">${esc(opts.title)}</h2>
 ${opts.body ? `<p style="white-space:pre-line;line-height:1.5">${esc(opts.body)}</p>` : ""}
-${link ? `<p><a href="${esc(link)}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">${esc(opts.linkLabel ?? `Open in ${APP_NAME_TOKEN}`)}</a></p>` : ""}
+${link ? `<p><a href="${esc(link)}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">${esc(opts.linkLabel ?? `Open in ${APP_NAME_TOKEN}`)}</a></p>
+<p style="color:#666;font-size:12px;word-break:break-all">If the button doesn't work, copy this link into your browser:<br>${esc(link)}</p>` : ""}
 <p style="color:#666;font-size:12px;margin-top:24px">${esc(footer)}</p></body></html>`;
   return { subject: opts.title.slice(0, 200), text, html };
 }
@@ -112,7 +150,7 @@ async function applyBranding(organizationId: string, msg: EmailMessage, db?: DbO
 }
 
 export async function queueEmail(organizationId: string, rawMsg: EmailMessage, db?: DbOrTx) {
-  if (!emailEnabled()) return null;
+  if (!(await emailAvailable(organizationId, db))) return null;
   if (!z.email().safeParse(rawMsg.to).success) return null;
   const msg = await applyBranding(organizationId, rawMsg, db);
   return insertJob({ organizationId, companyId: null, createdBy: null, jobType: "email.send", input: { enc: encryptSecret(JSON.stringify(msg), `email:${organizationId}`) }, maxAttempts: 5 }, db);
@@ -124,11 +162,11 @@ async function runEmailJob(job: Job) {
   const enc = (job.input as { enc?: string }).enc;
   if (!enc) throw new AppError("bad_request", "Email payload missing (already sent or wiped).");
   const msg = JSON.parse(decryptSecret(enc, `email:${job.organizationId}`)) as EmailMessage;
-  await deliver(msg);
+  const via = await deliver(msg, job.organizationId);
   // Wipe the (encrypted) message — it may contain one-time links.
   const db = await getDb();
   await db.update(aiGenerationJobs).set({ input: { wiped: true } }).where(eq(aiGenerationJobs.id, job.id));
-  return { delivered: true, driver: emailStatus().driver };
+  return { delivered: true, driver: via };
 }
 
 export const EMAIL_JOB_HANDLERS = {

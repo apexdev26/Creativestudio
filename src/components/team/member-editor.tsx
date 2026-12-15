@@ -5,7 +5,7 @@ import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, Field, Input } from "@/components/ui/primitives";
 import { api, ApiError } from "@/lib/api-client";
-import { InviteLinkBox } from "./invite-dialog";
+import { InviteLinkBox, type InviteResult } from "./invite-dialog";
 
 export function MemberEditor({
   member,
@@ -22,7 +22,7 @@ export function MemberEditor({
   const [roleIds, setRoleIds] = React.useState(member.roleIds);
   const [pending, setPending] = React.useState(false);
   const [msg, setMsg] = React.useState<{ kind: "error" | "success"; text: string } | null>(null);
-  const [invite, setInvite] = React.useState<{ inviteUrl: string; expiresAt: string } | null>(null);
+  const [invite, setInvite] = React.useState<InviteResult | null>(null);
 
   async function call(body: Record<string, unknown>, ok: string) {
     setPending(true);
@@ -104,7 +104,7 @@ export function MemberEditor({
           <CardDescription>Deactivating immediately signs the member out everywhere and blocks sign-in.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          {invite ? <InviteLinkBox url={invite.inviteUrl} expiresAt={invite.expiresAt} /> : null}
+          {invite ? <InviteLinkBox invite={invite} /> : null}
           {member.status === "pending" ? (
             <div className="flex flex-col gap-2">
               <Alert variant="warning">This person signed up and is waiting for approval. Pick at least one role above, then approve.</Alert>
